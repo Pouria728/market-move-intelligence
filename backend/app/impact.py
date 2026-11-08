@@ -147,16 +147,26 @@ def _pct_change(base: Optional[float], new: Optional[float]) -> Optional[float]:
     return round((new - base) / base * 100, 2)
 
 
+def _clean_str(value: Optional[str]) -> str:
+    """Strips a DB string field and discards it if it's empty or the literal
+    string "undefined" - a known bad value from a handful of signals where
+    the n8n workflow's variable interpolation failed (e.g. signal ID 1205)."""
+    text = (value or "").strip()
+    if not text or text.lower() == "undefined":
+        return ""
+    return text
+
+
 def _derive_headline(article_title: Optional[str], summary: Optional[str]) -> str:
     """Older signals (generated before the n8n workflow started passing
     through Article_Title/Source_URL) have no article metadata at all, only
     an AI-written Summary. Use that as the headline instead of showing a
     meaningless 'Untitled article'."""
-    title = (article_title or "").strip()
+    title = _clean_str(article_title)
     if title:
         return title
 
-    text = (summary or "").strip()
+    text = _clean_str(summary)
     if not text:
         return "Market signal"
     return text if len(text) <= 140 else text[:140].rstrip() + "…"
@@ -489,7 +499,7 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
             {
                 "Signal_ID": signal["ID"],
                 "Article_Title": headline,
-                "Source_Name": signal["Source_Name"] or "AI Market Analysis",
+                "Source_Name": _clean_str(signal["Source_Name"]) or "Source not recorded",
                 "Source_URL": signal["Source_URL"],
                 "Event_Time": event_time.isoformat(),
                 "Measured_From": start.isoformat(),
