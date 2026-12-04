@@ -11,6 +11,8 @@
 
 **A news-impact intelligence layer for Bitcoin and NVIDIA - built to explain *why* the price moved, not just that it did.**
 
+**Tech stack:** Python · FastAPI · SQL Server · React · n8n · Gemini API · GitHub Actions
+
 Most tools show you a price chart. This one is a companion to charting tools like TradingView: it reads every piece of market-moving news for BTC and NVDA, measures what price actually did afterward, and turns that into one honest, plain-English read of the current situation - confidence, risk, track record, and all.
 
 ![NVIDIA overview card](docs/screenshot-overview.png)
