@@ -15,11 +15,18 @@
 
 Most tools show you a price chart. This one is a companion to charting tools like TradingView: it reads every piece of market-moving news for BTC and NVDA, measures what price actually did afterward, and turns that into one honest, plain-English read of the current situation - confidence, risk, track record, and all.
 
+**30-second tour** (real data from a live local run, December 2026 - home page, NVIDIA detail page, then the news history and the AI's own track record):
+
+![30-second tour of the dashboard](docs/demo.gif)
+
 ![NVIDIA overview card](docs/screenshot-overview.png)
 
-Same read, independently, for Bitcoin:
+<details>
+<summary>Same read, independently, for Bitcoin</summary>
 
 ![Bitcoin overview card](docs/screenshot-overview-btc.png)
+
+</details>
 
 ## Why this exists
 
@@ -38,7 +45,11 @@ This isn't just a CRUD app wired to an LLM. A few things it does that most portf
 - **A self-grading AI, not a black box.** The dashboard tracks its own historical accuracy per confidence bucket and surfaces when its stated confidence *doesn't* predict real-world accuracy - a calibration check most AI-powered products never build, because the honest answer is sometimes unflattering.
 - **Full data pipeline, not a static dataset.** RSS ingestion → dedup → LLM classification → SQL persistence → REST API → React, running on a live schedule, not a one-time notebook export.
 
-![Asset detail page](docs/screenshot-detail.png)
+![Asset detail page - who is trading, how people feel, whether news, mood and money agree, and how often the AI has been right](docs/screenshot-detail.png)
+
+Ongoing stories and how news about Nvidia's customers, suppliers and rivals actually moved Nvidia - measured against the whole market, not just chip stocks:
+
+![Ongoing stories and Nvidia's neighbours](docs/screenshot-stories-neighbours.png)
 
 ## Tests
 
@@ -97,6 +108,13 @@ News sources (RSS feeds)          Live prices + macro data
 - An AI track record with an honest confidence-calibration check (is the AI's stated confidence actually predictive?)
 - A macro-context read that compares each asset's move against the broader market in plain language, not a wall of index numbers
 - A "new since your last visit" indicator and a first-time-visitor "how to read this" explainer
+- Ongoing stories: follow-up headlines grouped into one story, with how much that story has moved the price so far
+- Neighbours and spillover: does news about Nvidia's customers, suppliers and rivals move Nvidia - and does Nvidia news move Bitcoin?
+- "What kinds of news really move it": which categories of headline have historically moved each asset, and which barely do
+- Who is trading and how people feel: trading volume against the usual for that time of day, and the Stocktwits crowd against its own normal
+- Upcoming scheduled events (inflation reports, Fed decisions, Nvidia earnings) with a countdown
+- Every number carries its time: prices show "as of", and AI summaries say when they were written and warn when the price has moved since
+- Plain-language hover explanations for every technical term, from one central glossary
 
 ![News impact history - each headline's real price reaction](docs/screenshot-news-history.png)
 
