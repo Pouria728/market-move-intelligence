@@ -879,6 +879,12 @@ export async function getJustHappened(symbol) {
   }));
 }
 
+// The business behind the price: Nvidia's reported quarters (backend
+// fundamentals.py, SEC data) and past earnings reactions.
+export async function getFundamentals(symbol) {
+  return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/fundamentals`);
+}
+
 // Has this happened before? Similar earlier headlines and what the price did
 // after each (backend similar.py).
 export async function getSimilarNews(symbol, signalId) {

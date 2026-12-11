@@ -61,7 +61,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**115 tests, in six groups:**
+**122 tests, in seven groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -71,6 +71,7 @@ python -m pytest
 | **Freshness and spillover** ([`test_mood_and_spillover.py`](backend/tests/test_mood_and_spillover.py)) | How far price moved since the AI summary was written · failed or excluded AI rows never reach the track record · the Nvidia→Bitcoin significance bar ignores a single crash day |
 | **Agreement and speed** ([`test_alignment.py`](backend/tests/test_alignment.py), [`test_news_impact_cache.py`](backend/tests/test_news_impact_cache.py)) | Every disagreement between news, mood and money comes with a plain reason, and "barely moved" names its time window · six simultaneous page requests trigger one measurement build, not six · the shared result expires |
 | **Just happened** ([`test_just_happened.py`](backend/tests/test_just_happened.py)) | The headline shown as an event's result is the first important one that matches that kind of event, within 12 hours · Nvidia reacts to a weekend event at the first trade after it, Bitcoin at once · a normal hour is the median of quiet days at the same clock time, and needs at least 15 of them |
+| **Company results** ([`test_fundamentals.py`](backend/tests/test_fundamentals.py)) | Nvidia's January year-end gives the right fiscal quarter · the fourth quarter is the full year minus nine months, but per-share profit is never derived that way · a later filing of the same quarter wins · numbers the SEC data doesn't have are left empty, not invented |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
 
@@ -145,13 +146,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (115 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
+**Verification** — pytest (122 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 115 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 122 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

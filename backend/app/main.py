@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
-from . import alignment, config, crowd_mood, db, events, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories
+from . import alignment, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
@@ -334,6 +334,16 @@ def get_just_happened(symbol: str):
     asset reacted in the first hour compared with a normal hour."""
     upper = _validate_symbol(symbol)
     return just_happened.build_just_happened(upper)
+
+
+@app.get("/api/assets/{symbol}/fundamentals")
+def get_fundamentals(symbol: str):
+    """Nvidia's reported quarterly results (SEC data) and how the stock
+    reacted to past earnings reports. Bitcoin has no company behind it."""
+    upper = _validate_symbol(symbol)
+    if upper != "NVDA":
+        return {"symbol": upper, "quarters": []}
+    return fundamentals.build_fundamentals()
 
 
 @app.get("/api/assets/{symbol}/stories")
