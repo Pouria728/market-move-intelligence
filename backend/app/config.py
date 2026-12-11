@@ -22,3 +22,7 @@ CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
 # explicit allow-list turns a typo'd URL into a clean 404 instead of a query
 # that silently returns nothing.
 ALLOWED_ASSETS = {"BTC", "NVDA"}
+
+# Contact email for automated requests to the SEC filings archive (www.sec.gov),
+# which refuses requests without one. Read from .env only, never committed.
+SEC_CONTACT_EMAIL = os.getenv("SEC_CONTACT_EMAIL", "").strip() or None

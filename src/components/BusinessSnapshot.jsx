@@ -4,10 +4,11 @@ import { getFundamentals } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
 
 // The business behind the price (NVDA detail page): the latest reported
-// quarter in plain sentences, a small table of the last quarters, and how
-// the stock took past earnings reports. Official SEC numbers only - the
-// company's outlook and Wall Street's estimates are not in that data and are
-// not guessed (backend fundamentals.py).
+// quarter in plain sentences, the company's own forecast for the next one
+// and how its past forecasts turned out, a small table of the last quarters,
+// and how the stock took past earnings reports. Official SEC numbers only;
+// Wall Street's estimates are not in free official data and are not guessed
+// (backend fundamentals.py, guidance.py).
 
 function billions(value) {
   if (value === null || value === undefined) return "—";
@@ -44,6 +45,31 @@ function marginSentence(latest) {
   return `Of every $100 of sales, it kept $${Math.round(latest.grossMarginPercent)} after the cost of making its chips (gross margin) and $${Math.round(latest.netMarginPercent)} as final profit (net margin).`;
 }
 
+function forecastSentence(next) {
+  if (!next) return null;
+  const growth =
+    next.growthYearPercent === null || next.growthYearPercent === undefined
+      ? ""
+      : ` That would be ${next.growthYearPercent >= 0 ? "up" : "down"} ${Math.abs(Math.round(next.growthYearPercent))}% on a year earlier.`;
+  const week = next.extraWeek ? " That quarter has one extra week, which adds to its sales." : "";
+  const given = new Date(`${next.givenOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `Nvidia's own forecast for the next quarter (${next.label}, given ${given}): about ${billions(next.revenue)} in sales, give or take ${next.plusMinusPercent}%.${growth}${week}`;
+}
+
+// How the company's past forecasts turned out - beating them is the norm,
+// so a "beat" alone is not news.
+function forecastRecordSentence(quarters) {
+  const judged = quarters.filter((q) => q.versusForecast);
+  if (judged.length === 0) return null;
+  const above = judged.filter((q) => q.versusForecast.verdict === "above");
+  const n = judged.length;
+  if (above.length === n) {
+    const diffs = above.map((q) => q.versusForecast.differencePercent);
+    return `In each of the last ${n} quarters sales came in above Nvidia's own forecast, by ${Math.min(...diffs).toFixed(0)}-${Math.max(...diffs).toFixed(0)}%. So a beat on its own is not a surprise.`;
+  }
+  return `In ${above.length} of the last ${n} quarters sales came in above Nvidia's own forecast.`;
+}
+
 function reactionSentence(r) {
   if (!r || !r.cases) return "No earnings report has been measured yet.";
   const last = r.last[0];
@@ -74,6 +100,9 @@ export default function BusinessSnapshot({ asset }) {
 
   const [latest, previous] = data.quarters;
   const margins = marginSentence(latest);
+  const forecast = forecastSentence(data.nextForecast);
+  const forecastRecord = forecastRecordSentence(data.quarters);
+  const hasForecasts = data.quarters.some((q) => q.versusForecast);
 
   return (
     <section className="panel business">
@@ -81,6 +110,13 @@ export default function BusinessSnapshot({ asset }) {
         <p className="detail-section__index">The business behind the price</p>
         <p className="business__verdict"><Explain text={salesSentence(latest, previous)} /></p>
         {margins ? <p><Explain text={margins} /></p> : null}
+        {forecast ? (
+          <p className="business__forecast">
+            <Explain text={forecast} />{" "}
+            <a href={data.nextForecast.url} target="_blank" rel="noreferrer">Press release</a>
+          </p>
+        ) : null}
+        {forecastRecord ? <p><Explain text={forecastRecord} /></p> : null}
         <p><Explain text={reactionSentence(data.earningsReactions)} /></p>
         <p className="business__note">
           <Explain text={data.notIncluded} />
@@ -99,6 +135,7 @@ export default function BusinessSnapshot({ asset }) {
             <th scope="col">Sales</th>
             <th scope="col">vs a year ago</th>
             <th scope="col">Profit kept</th>
+            {hasForecasts ? <th scope="col">vs own forecast</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -113,6 +150,15 @@ export default function BusinessSnapshot({ asset }) {
                 {q.growthYearPercent === null ? "—" : `${q.growthYearPercent > 0 ? "+" : ""}${Math.round(q.growthYearPercent)}%`}
               </td>
               <td>{q.netMarginPercent === null ? "—" : `${Math.round(q.netMarginPercent)}%`}</td>
+              {hasForecasts ? (
+                <td
+                  title={q.forecast ? `Forecast: ${shortBillions(q.forecast.revenue)} ± ${q.forecast.plusMinusPercent}%` : "No forecast on record"}
+                >
+                  {q.versusForecast
+                    ? `${q.versusForecast.differencePercent > 0 ? "+" : ""}${q.versusForecast.differencePercent.toFixed(1)}%`
+                    : "—"}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

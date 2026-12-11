@@ -2,8 +2,10 @@
 the SEC's free XBRL data (data.sec.gov companyfacts), plus how the stock
 reacted to the last earnings reports.
 
-Only official, reported numbers. The company's outlook for next quarter and
-Wall Street's estimates are not in this data, and we don't guess them.
+Only official numbers. The company's own forecast for each quarter comes
+from its earnings press releases (guidance.py, needs SEC_CONTACT_EMAIL);
+Wall Street's estimates are not in any free official source and are not
+guessed.
 
 Quarter values:
   - 10-Q facts with a ~3-month duration are used as they are;
@@ -25,7 +27,7 @@ import threading
 import urllib.request
 from typing import Optional
 
-from . import events
+from . import events, guidance
 
 CIK = "0001045810"
 FACTS_URL = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{CIK}.json"
@@ -126,6 +128,8 @@ def build_quarters(facts: dict) -> list[dict]:
         quarters.append({
             "end": end,
             "label": f"Q{q} fiscal {fy}",
+            "fiscalYear": fy,
+            "quarter": q,
             "filed": series["revenue"][end]["filed"],
             "form": series["revenue"][end]["form"],
             "revenue": revenue,
@@ -164,6 +168,18 @@ def _load_facts(now: datetime.datetime) -> tuple[Optional[dict], Optional[dateti
     return json.loads(CACHE_FILE.read_text(encoding="utf-8")), saved_at
 
 
+def _forecast_view(f: dict) -> dict:
+    return {
+        "revenue": f["revenue"],
+        "plusMinusPercent": f["revenuePlusMinusPercent"],
+        "grossMarginLow": f.get("grossMarginLow"),
+        "grossMarginHigh": f.get("grossMarginHigh"),
+        "extraWeek": f.get("extraWeek", False),
+        "givenOn": f["givenOn"],
+        "url": f"{guidance.ARCHIVE}/{f['accession'].replace('-', '')}/",
+    }
+
+
 def _earnings_reactions(now: datetime.datetime) -> dict:
     """Next-day moves after past Nvidia earnings reports, newest first."""
     data = events.build_upcoming_events()
@@ -183,14 +199,35 @@ def build_fundamentals() -> dict:
             return hit[1]
     facts, saved_at = _load_facts(now)
     quarters = build_quarters(facts)[:QUARTERS_SHOWN] if facts else []
+    forecasts = guidance.forecasts()
+    next_forecast = None
+    for item in quarters:
+        f = forecasts.get((item["fiscalYear"], item["quarter"]))
+        item["forecast"] = _forecast_view(f) if f else None
+        item["versusForecast"] = guidance.versus_forecast(item["revenue"], f) if f else None
+    if quarters:
+        fy, q = quarters[0]["fiscalYear"], quarters[0]["quarter"]
+        upcoming = (fy + 1, 1) if q == 4 else (fy, q + 1)
+        f = forecasts.get(upcoming)
+        if f:
+            next_forecast = _forecast_view(f)
+            next_forecast["label"] = f"Q{upcoming[1]} fiscal {upcoming[0]}"
+            year_ago = next((x for x in quarters if (x["fiscalYear"], x["quarter"]) == (upcoming[0] - 1, upcoming[1])), None)
+            next_forecast["growthYearPercent"] = _growth(f["revenue"], year_ago["revenue"]) if year_ago else None
     data = {
+        "nextForecast": next_forecast,
+        "forecastsAvailable": bool(forecasts),
         "symbol": "NVDA",
         "quarters": quarters,
         "earningsReactions": _earnings_reactions(now),
         "source": "SEC filings (10-Q / 10-K), via data.sec.gov",
         "sourceUrl": FILINGS_URL,
         "checkedAt": saved_at.astimezone().isoformat() if saved_at else None,
-        "notIncluded": "The company's own outlook for next quarter and Wall Street's estimates are not in this free official data, so they are not shown.",
+        "notIncluded": (
+            "Wall Street's estimates are not in any free official source, so they are not shown."
+            if forecasts
+            else "The company's own outlook for next quarter and Wall Street's estimates are not in this free official data, so they are not shown."
+        ),
     }
     with _lock:
         _memo["nvda"] = (now, data)

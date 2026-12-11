@@ -61,7 +61,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**138 tests, in ten groups:**
+**143 tests, in eleven groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -75,6 +75,7 @@ python -m pytest
 | **Whose move was it** ([`test_week_breakdown.py`](backend/tests/test_week_breakdown.py)) | Market, group and own layers always add up to the asset's move · a layer is only called the main driver if it is at least half of all the movement · at the weekend the stock market's "now" is Friday's close · prices older than a long weekend are not used |
 | **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 | **Sources for AI claims** ([`test_claim_sources.py`](backend/tests/test_claim_sources.py)) | Each claim in the AI summary is linked to the headline it came from · one shared word is not a match, and neither is the asset's own name · "U.S." and "Dec. 11" don't split a sentence |
+| **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
 
@@ -121,6 +122,10 @@ News sources (RSS feeds)          Live prices + macro data
 - Upcoming scheduled events (inflation reports, Fed decisions, Nvidia earnings) with a countdown
 - Every number carries its time: prices show "as of", and AI summaries say when they were written and warn when the price has moved since
 - Plain-language hover explanations for every technical term, from one central glossary
+- "Just happened": the result of a scheduled event from the last two days (e.g. a Fed decision), with the headline that reported it and the first-hour move against a normal hour
+- Nvidia's business behind the price: reported quarters from SEC filings, the company's own forecast for next quarter, and how its past forecasts turned out
+- "Whose move was it this week?": the week's move split into the whole market, the asset's group (chip stocks / Ether) and the asset's own share
+- The AI's track record set against a simple guess, and every claim in the AI summary linked to the headline it came from
 
 ![News impact history - each headline's real price reaction](docs/screenshot-news-history.png)
 
@@ -139,6 +144,8 @@ npm run dev
 
 **Backend** - see [`backend/README.md`](backend/README.md) for the full setup (Python venv, SQL Server connection, endpoint list).
 
+To read Nvidia's own forecast from its earnings press releases, set `SEC_CONTACT_EMAIL` in `backend/.env`: the SEC filings archive refuses automated requests without a contact email. Without it, that part is simply left out.
+
 The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market_Mood`/`Market_Prices`/`Macro_Indicators` tables the backend reads from to already be populated - without the n8n pipeline and price collectors running, the dashboard will load but show no data.
 
 ## Tech stack
@@ -149,13 +156,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (138 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
+**Verification** — pytest (143 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 138 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 143 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

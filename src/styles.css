@@ -5076,3 +5076,8 @@ body::before {
   font-size: 12px;
   font-weight: 400;
 }
+
+.business__forecast a {
+  color: var(--muted-strong);
+  font-size: 12px;
+}
