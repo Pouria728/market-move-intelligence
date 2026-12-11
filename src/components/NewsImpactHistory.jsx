@@ -1,22 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Explain from "./Explain";
 import { createPortal } from "react-dom";
 import {
   benchmarkDescription,
   categoryDescription,
   formatPercent,
   headlineTakeaway,
+  measurementNote,
   outcomeDescription,
   outcomeMeta,
   sentimentDescription,
   sentimentTone
 } from "../utils/impactFormat";
 import TrackRecordSummary from "./TrackRecordSummary";
+import NewsTypes from "./NewsTypes";
 import WeeklyHighlights from "./WeeklyHighlights";
 import ImpactStep, { formatCurrency } from "./ImpactStep";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
 import { handleSpotlightMove } from "../utils/spotlight";
 import ConfidenceCalibration from "./ConfidenceCalibration";
+import SimilarNews from "./SimilarNews";
 import Tooltip from "./Tooltip";
+import { changeClass } from "../utils/changeDirection";
 
 const OUTCOME_FILTERS = ["All", "Confirmed", "Against Call", "Inconclusive", "Too Early", "No Price Data"];
 const SENTIMENT_FILTERS = ["All", "Bullish", "Bearish", "Mixed", "Neutral"];
@@ -152,7 +157,8 @@ function CategorySelect({ value, onChange }) {
   );
 }
 
-function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0, confidenceBreakdown, assetName }) {
+function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0, confidenceBreakdown, assetName, symbol }) {
+  const [showSimilar, setShowSimilar] = useState(false);
   const outcome = outcomeMeta(item.outcome);
   // Best-available read at a glance, so you don't have to scan the whole
   // steps row just to see whether this call worked out.
@@ -192,7 +198,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
         <div className="impact-card__headline-stat">
           {headlineChange !== null && headlineChange !== undefined ? (
             <span className="impact-card__headline-change">
-              <strong className={headlineChange >= 0 ? "positive" : "negative"}>
+              <strong className={changeClass(headlineChange)}>
                 {formatPercent(headlineChange)}
               </strong>
               {item.benchmarkSymbol ? (
@@ -211,7 +217,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
       <h4 className="impact-card__title">
         {item.sourceUrl ? (
           <a href={item.sourceUrl} target="_blank" rel="noreferrer">
-            {item.title}
+            <Explain text={item.title} />
           </a>
         ) : (
           item.title
@@ -222,17 +228,21 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
       </p>
 
       {item.summary && item.summary !== item.title ? (
-        <p className="impact-card__summary">{item.summary}</p>
+        <p className="impact-card__summary"><Explain text={item.summary} /></p>
       ) : null}
 
       {stillWaitingOnOpen ? (
         <p className="impact-card__market-note">
-          NVDA only trades 9:30am–4pm ET. This broke while the market was closed, so its clock
-          starts at the next open ({item.measuredFromDisplay}), not at {item.displayTime.toLowerCase()}{" "}
-          — that's why the steps below are still pending.
+          NVDA doesn't trade overnight or at weekends. This broke while nothing was trading, so its
+          clock starts at the next session ({item.measuredFromDisplay}), not at{" "}
+          {item.displayTime.toLowerCase()} — that's why the steps below are still pending.
         </p>
       ) : takeaway ? (
-        <p className={`impact-card__takeaway impact-card__takeaway--${outcome.tone}`}>{takeaway}</p>
+        <p className={`impact-card__takeaway impact-card__takeaway--${outcome.tone}`}><Explain text={takeaway} /></p>
+      ) : null}
+
+      {!stillWaitingOnOpen && measurementNote(item) ? (
+        <p className="impact-card__market-note">{measurementNote(item)}</p>
       ) : null}
 
       <div className="impact-steps">
@@ -267,29 +277,44 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
         />
       </div>
 
-      <button type="button" className="impact-card__toggle" onClick={onToggle}>
-        {isExpanded ? "Hide analyst take" : "Show analyst take"}
-        <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
-      </button>
+      <div className="impact-card__toggles">
+        <button type="button" className="impact-card__toggle" onClick={onToggle}>
+          {isExpanded ? "Hide analyst take" : "Show analyst take"}
+          <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
+        </button>
+        {symbol && item.signalId !== undefined ? (
+          <button
+            type="button"
+            className="impact-card__toggle"
+            onClick={() => setShowSimilar((open) => !open)}
+            aria-expanded={showSimilar}
+          >
+            Has this happened before?
+            <span aria-hidden="true">{showSimilar ? "▲" : "▼"}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {showSimilar ? <SimilarNews symbol={symbol} signalId={item.signalId} assetName={assetName} /> : null}
 
       {isExpanded ? (
         <div className="impact-card__details">
           <div>
             <span>Analyst take</span>
-            <p>{item.analystSummary || "No analyst commentary available."}</p>
+            <p><Explain text={item.analystSummary || "No analyst commentary available."} /></p>
           </div>
           <div>
             <span>Why it matters</span>
-            <p>{item.marketNarrative || "No additional context available."}</p>
+            <p><Explain text={item.marketNarrative || "No additional context available."} /></p>
           </div>
           <div className="detail-split">
             <div>
               <span>Short-term view</span>
-              <p>{item.shortTermView || "Not available."}</p>
+              <p><Explain text={item.shortTermView || "Not available."} /></p>
             </div>
             <div>
               <span>Long-term view</span>
-              <p>{item.longTermView || "Not available."}</p>
+              <p><Explain text={item.longTermView || "Not available."} /></p>
             </div>
           </div>
           {item.benchmarkSymbol ? (
@@ -312,7 +337,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
   );
 }
 
-export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, priceDigits = 2, assetName }) {
+export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, priceDigits = 2, assetName, symbol }) {
   const [expandedId, setExpandedId] = useState(null);
   const [outcomeFilter, setOutcomeFilter] = useState("All");
   const [sentimentFilter, setSentimentFilter] = useState("All");
@@ -320,6 +345,15 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
   // Rendering every signal at once made this the longest thing on the page,
   // especially on mobile - reveal it a page at a time instead.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const filtersRef = useRef(null);
+
+  // From the "what kinds of news" table: show that kind's headlines.
+  const showKind = (category) => {
+    setOutcomeFilter("All");
+    setSentimentFilter("All");
+    setCategoryFilter(category);
+    filtersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const filteredList = useMemo(() => {
     return (impactList || []).filter((item) => {
@@ -352,10 +386,13 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
 
       <TrackRecordSummary trackRecord={trackRecord} />
 
-      <div className="impact-filters">
+      {symbol ? <NewsTypes symbol={symbol} assetName={assetName} onShowKind={showKind} /> : null}
+
+      <div className="impact-filters" ref={filtersRef}>
         <p className="impact-filters__scope">
-          Newest first · filtering the {impactList.length} most recent signals · track record above
-          covers full history
+          {filteredList.length === impactList.length
+            ? `Newest first · all ${impactList.length} headlines on record`
+            : `Newest first · ${filteredList.length} of ${impactList.length} headlines match`}
         </p>
         <div className="impact-filters__row">
           {OUTCOME_FILTERS.map((option) => (
@@ -386,8 +423,7 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
 
       {filteredList.length === 0 ? (
         <div className="section-note">
-          None of the {impactList.length} most recent signals match these filters — try Track Record
-          above for the full-history picture.
+          None of the {impactList.length} headlines on record match these filters.
         </div>
       ) : (
         <>
@@ -402,6 +438,7 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
                 staggerIndex={index}
                 confidenceBreakdown={trackRecord?.confidenceBreakdown}
                 assetName={assetName}
+                symbol={symbol}
               />
             ))}
           </div>

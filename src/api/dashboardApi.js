@@ -223,6 +223,11 @@ function buildBaseAsset(payload, symbolOverride) {
     ...visuals,
     currentPrice: toNumber(payload.Current_Price),
     currentPriceTime: payload.Current_Price_Time || null,
+    // When the AI summary below was written, and how far the price has moved
+    // since - lets the page say plainly when the text's own numbers are old.
+    moodRecordTime: payload.Mood_Record_Time || null,
+    priceAtMood: toNumber(payload.Price_At_Mood),
+    changeSinceMood: toNumber(payload.Change_Since_Mood_Percent),
     change24h: toNumber(payload.Change_24h_Percent),
     avgPrice: toNumber(payload.Avg_Price_24h),
     maxPrice: toNumber(payload.Max_Price_24h),
@@ -278,11 +283,70 @@ function mapOverviewAsset(row) {
   return buildBaseAsset(row, row.Asset_Symbol);
 }
 
+// The mood AI writes some dates it doesn't know as placeholder text
+// ("Date not set", "TBD") - those carry nothing and are not shown.
+const UNKNOWN_DATE_PATTERN = /^\s*(date\s+)?(not\s+(set|yet\s+set|announced|known|scheduled)|unknown|tbd|tba|n\/a|none|no\s+(set\s+)?date|unscheduled)\.?\s*$/i;
+
+function cleanText(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function mapTaggedPoints(items) {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  return items
+    .map((item) => ({
+      text: cleanText(item?.text),
+      status: cleanText(item?.status).toLowerCase() === "new" ? "new" : "ongoing"
+    }))
+    .filter((item) => item.text);
+}
+
+// The structured mood summary (newer summaries only): risks/opportunities
+// tagged new or ongoing, base/better/worse scenarios with the "if" that
+// would bring each about, dated watch items with good and bad signs. Null
+// for older summaries, which keep the original layout.
+function mapStructuredMood(payload) {
+  const scenarios = payload.Mood_Scenarios;
+  if (!scenarios || typeof scenarios !== "object") {
+    return null;
+  }
+
+  const scenario = (key) => ({
+    text: cleanText(scenarios[key]?.text),
+    trigger: cleanText(scenarios[key]?.trigger)
+  });
+
+  const watchItems = (Array.isArray(payload.Mood_Watch_Items) ? payload.Mood_Watch_Items : [])
+    .map((item) => {
+      const when = cleanText(item?.when);
+      return {
+        when: UNKNOWN_DATE_PATTERN.test(when) ? "" : when,
+        item: cleanText(item?.item),
+        goodSign: cleanText(item?.good_sign),
+        badSign: cleanText(item?.bad_sign)
+      };
+    })
+    .filter((item) => item.item);
+
+  return {
+    risks: mapTaggedPoints(payload.Mood_Risks),
+    opportunities: mapTaggedPoints(payload.Mood_Opportunities),
+    scenarios: { base: scenario("base"), better: scenario("better"), worse: scenario("worse") },
+    watchItems,
+    whatChanged: cleanText(payload.Mood_What_Changed),
+    caseForUp: cleanText(payload.Mood_Case_For_Up),
+    caseForDown: cleanText(payload.Mood_Case_For_Down)
+  };
+}
+
 function mapDetailAsset(detailPayload) {
   const baseAsset = buildBaseAsset(detailPayload, detailPayload.Asset_Symbol);
 
   return {
     ...baseAsset,
+    structuredMood: mapStructuredMood(detailPayload),
     summaryMetrics: [
       {
         label: "Total Signals",
@@ -311,6 +375,7 @@ function mapDetailAsset(detailPayload) {
 function mapNewsImpact(rows) {
   return unwrapCollection(rows).map((row) => ({
     id: `impact-${row.Signal_ID}`,
+    signalId: row.Signal_ID,
     title: row.Article_Title || "Untitled article",
     sourceName: row.Source_Name || "Unknown source",
     sourceUrl: row.Source_URL || "",
@@ -336,7 +401,14 @@ function mapNewsImpact(rows) {
     rawChange1hPercent: toNullableNumber(row.Raw_Change_1h_Percent),
     rawChange24hPercent: toNullableNumber(row.Raw_Change_24h_Percent),
     benchmarkSymbol: row.Benchmark_Symbol || null,
-    outcome: row.Outcome || "Too Early"
+    // "pre" / "post" / "closed" when measured with pre-market / after-hours
+    // prices (NVDA news outside 9:30-16:00); null for the regular method.
+    measuredSession: row.Measured_Session || null,
+    laterNewsInDay: Boolean(row.Later_News_In_Day),
+    laterNewsInHour: Boolean(row.Later_News_In_Hour),
+    closedMarketMixed: Boolean(row.Closed_Market_Mixed),
+    outcome: row.Outcome || "Too Early",
+    volumeLevel: row.Volume_Level || null
   }));
 }
 
@@ -437,23 +509,338 @@ export async function getMacroSnapshot(hours) {
   }));
 }
 
+// High enough to mean "every headline on record" (the API allows up to 10000).
+const FULL_HISTORY_LIMIT = 10000;
+
+// The asset page tells the story; every headline and its measured effect
+// live on the News history page. So the page only needs the track-record
+// numbers and this week's top movers for its evidence strip - not the
+// full headline history.
 export async function getAssetDetail(symbol) {
   const upperSymbol = String(symbol).toUpperCase();
 
-  const [detailPayload, newsImpactRows, trackRecordPayload, weeklyHighlightRows, moodTrackRecordPayload] =
-    await Promise.all([
-      fetchJson(`/api/assets/${upperSymbol}/detail`),
-      fetchJson(`/api/assets/${upperSymbol}/news-impact?limit=30`),
-      fetchJson(`/api/assets/${upperSymbol}/track-record`),
-      fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`),
-      fetchJson(`/api/assets/${upperSymbol}/mood-track-record`)
-    ]);
+  const [detailPayload, trackRecordPayload, weeklyHighlightRows, moodTrackRecordPayload] = await Promise.all([
+    fetchJson(`/api/assets/${upperSymbol}/detail`),
+    fetchJson(`/api/assets/${upperSymbol}/track-record`),
+    fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`),
+    fetchJson(`/api/assets/${upperSymbol}/mood-track-record`)
+  ]);
 
   return {
     ...mapDetailAsset(detailPayload),
-    newsImpact: mapNewsImpact(newsImpactRows),
     trackRecord: mapTrackRecord(trackRecordPayload),
     weeklyHighlights: mapNewsImpact(weeklyHighlightRows),
     moodTrackRecord: mapTrackRecord(moodTrackRecordPayload)
   };
+}
+
+// Feeds the dedicated News history page: every headline on record (the
+// filters are useless on a short slice - e.g. "Against Call" would often
+// show nothing), plus the context panels that sit above the feed.
+export async function getNewsHistory(symbol) {
+  const upperSymbol = String(symbol).toUpperCase();
+
+  const [newsImpactRows, trackRecordPayload, weeklyHighlightRows] = await Promise.all([
+    fetchJson(`/api/assets/${upperSymbol}/news-impact?limit=${FULL_HISTORY_LIMIT}`),
+    fetchJson(`/api/assets/${upperSymbol}/track-record`),
+    fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`)
+  ]);
+
+  return {
+    newsImpact: mapNewsImpact(newsImpactRows),
+    trackRecord: mapTrackRecord(trackRecordPayload),
+    weeklyHighlights: mapNewsImpact(weeklyHighlightRows)
+  };
+}
+
+// "Who is trading" - how busy trading is versus this asset's normal and,
+// for BTC, whether buyers or sellers dominate. Fetched on its own (not with
+// the asset detail) because the API may first pull fresh 5-minute bars.
+export async function getMoneyFlow(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/money-flow`);
+
+  if (!payload || !payload.Available) {
+    return { available: false, reason: payload?.Reason || null };
+  }
+
+  return {
+    available: true,
+    window: payload.Window,
+    sessionDate: payload.Session_Date || null,
+    baselineDays: toNumber(payload.Baseline_Days, 0),
+    source: payload.Source || "",
+    activityRatio: toNullableNumber(payload.Activity_Ratio),
+    currentVolume: toNullableNumber(payload.Current_Volume),
+    typicalVolume: toNullableNumber(payload.Typical_Volume),
+    activityLevel: payload.Activity_Level,
+    busiestInDays: toNullableNumber(payload.Busiest_In_Days),
+    buySharePercent: toNullableNumber(payload.Buy_Share_Percent),
+    usualBuySharePercent: toNullableNumber(payload.Usual_Buy_Share_Percent),
+    buySide: payload.Buy_Side || null,
+    priceChangePercent: toNullableNumber(payload.Price_Change_Percent),
+    priceDirection: payload.Price_Direction || null
+  };
+}
+
+// "How people feel" - the crypto Fear & Greed index (BTC) and the bullish
+// share of recent Stocktwits posts.
+// Ongoing stories in this asset's news (backend stories.py).
+export async function getStories(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/stories`);
+  return {
+    trackingSince: payload.Tracking_Since || null,
+    benchmark: payload.Benchmark || "its benchmark",
+    stories: (payload.Stories || []).map((story) => ({
+      name: story.Story,
+      status: story.Status,
+      headlines: toNumber(story.Headlines, 0),
+      recentHeadlines: toNumber(story.Recent_Headlines, 0),
+      recentDays: toNumber(story.Recent_Days, 3),
+      started: story.Started,
+      latest: story.Latest,
+      bullish: toNumber(story.Bullish, 0),
+      bearish: toNumber(story.Bearish, 0),
+      measuredMoves: toNumber(story.Measured_Moves, 0),
+      typicalMovePercent: toNullableNumber(story.Typical_Move_Percent),
+      biggestMovePercent: toNullableNumber(story.Biggest_Move_Percent),
+      moments: (story.Moments || []).map((m) => ({
+        title: m.Title || "",
+        eventTime: m.Event_Time,
+        sourceUrl: m.Source_URL || null
+      }))
+    }))
+  };
+}
+
+// NVDA: news about its customers, suppliers and rivals (backend neighbours.py).
+export async function getNeighbours(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/neighbours`);
+  if (!payload?.Available) {
+    return null;
+  }
+  return {
+    thresholdPercent: toNullableNumber(payload.Threshold_Percent),
+    minMoves: toNumber(payload.Min_Moves, 8),
+    allNewsMoves: toNumber(payload.All_News_Moves, 0),
+    allNewsClearPercent: toNullableNumber(payload.All_News_Clear_Percent),
+    allNewsTypicalPercent: toNullableNumber(payload.All_News_Typical_Percent),
+    recentDays: toNumber(payload.Recent_Days, 7),
+    byRelation: (payload.By_Relation || []).map((row) => ({
+      relation: row.Relation,
+      moves: toNumber(row.Moves, 0),
+      enough: Boolean(row.Enough),
+      typicalMovePercent: toNullableNumber(row.Typical_Move_Percent),
+      clearMoves: toNumber(row.Clear_Moves, 0),
+      clearMovePercent: toNullableNumber(row.Clear_Move_Percent),
+      standout: row.Standout || null,
+      companies: row.Companies || []
+    })),
+    recent: (payload.Recent || []).map((row) => ({
+      id: row.Signal_ID,
+      company: row.Company,
+      relation: row.Relation,
+      title: row.Title || "",
+      sourceUrl: row.Source_URL || null,
+      eventTime: row.Event_Time,
+      changeVsMarket1h: toNullableNumber(row.Change_vs_Market_1h_Percent),
+      changeVsMarket24h: toNullableNumber(row.Change_vs_Market_24h_Percent)
+    }))
+  };
+}
+
+// What today's important headlines are mostly about, and what that kind of
+// news has measurably done before (backend news_types.build_today_check).
+export async function getTodayCheck(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/today-check`);
+  if (!payload?.Available || !payload.History) {
+    return null;
+  }
+  const h = payload.History;
+  return {
+    category: payload.Category,
+    todayCount: toNumber(payload.Today_Count, 0),
+    todayTotal: toNumber(payload.Today_Total, 0),
+    benchmark: payload.Benchmark || "its benchmark",
+    overallClearPercent: toNullableNumber(payload.Overall_Clear_Percent),
+    moves: toNumber(h.Moves, 0),
+    enough: Boolean(h.Enough),
+    typicalMovePercent: toNullableNumber(h.Typical_Move_Percent),
+    clearMoves: toNumber(h.Clear_Moves, 0),
+    clearMovePercent: toNullableNumber(h.Clear_Move_Percent),
+    standout: h.Standout || null
+  };
+}
+
+// Which kinds of news have really moved this asset (backend news_types.py).
+export async function getNewsTypes(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/news-types`);
+  return {
+    benchmark: payload.Benchmark || "its benchmark",
+    thresholdPercent: toNullableNumber(payload.Threshold_Percent),
+    minMoves: toNumber(payload.Min_Moves, 12),
+    moves: toNumber(payload.Moves, 0),
+    clearMovePercent: toNullableNumber(payload.Clear_Move_Percent),
+    typicalMovePercent: toNullableNumber(payload.Typical_Move_Percent),
+    kinds: (payload.Kinds || []).map((kind) => ({
+      category: kind.Category,
+      headlines: toNumber(kind.Headlines, 0),
+      moves: toNumber(kind.Moves, 0),
+      enough: Boolean(kind.Enough),
+      typicalMovePercent: toNullableNumber(kind.Typical_Move_Percent),
+      clearMoves: toNumber(kind.Clear_Moves, 0),
+      clearMovePercent: toNullableNumber(kind.Clear_Move_Percent),
+      standout: kind.Standout || null,
+      biggest: kind.Biggest
+        ? {
+            title: kind.Biggest.Title || "",
+            eventTime: kind.Biggest.Event_Time || null,
+            changePercent: toNullableNumber(kind.Biggest.Change_24h_Percent)
+          }
+        : null
+    }))
+  };
+}
+
+// Do the news, the crowd's mood and the money point the same way?
+// One plain sentence plus the readings behind it (backend alignment.py).
+export async function getAlignment(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/alignment`);
+  if (!payload?.Available) {
+    return null;
+  }
+  return {
+    kind: payload.Kind || "unclear",
+    sentence: payload.Sentence || "",
+    parts: (payload.Parts || []).map((part) => ({
+      side: part.Side === "Crowd" ? "Mood" : part.Side,
+      lean: part.Lean || null,
+      reading: part.Reading || "",
+      detail: part.Detail || ""
+    }))
+  };
+}
+
+export async function getCrowdMood(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/crowd-mood`);
+  const fearGreed = payload?.Fear_Greed;
+  const stocktwits = payload?.Stocktwits;
+
+  return {
+    fearGreed:
+      fearGreed && fearGreed.Available
+        ? {
+            value: toNumber(fearGreed.Value),
+            label: fearGreed.Label || "",
+            yesterday: toNullableNumber(fearGreed.Yesterday),
+            weekAgo: toNullableNumber(fearGreed.Week_Ago),
+            monthAgo: toNullableNumber(fearGreed.Month_Ago),
+            lowestInDays: toNullableNumber(fearGreed.Lowest_In_Days),
+            highestInDays: toNullableNumber(fearGreed.Highest_In_Days),
+            history: (fearGreed.History || []).map((row) => ({
+              daysAgo: toNumber(row.Days_Ago, 0),
+              value: toNumber(row.Value),
+              label: row.Label || "",
+              date: row.Date || null
+            })),
+            rangeDays: toNumber(fearGreed.Range_Days, 0),
+            rangeLow: fearGreed.Range_Low
+              ? { value: toNumber(fearGreed.Range_Low.Value), label: fearGreed.Range_Low.Label || "", date: fearGreed.Range_Low.Date || null }
+              : null,
+            rangeHigh: fearGreed.Range_High
+              ? { value: toNumber(fearGreed.Range_High.Value), label: fearGreed.Range_High.Label || "", date: fearGreed.Range_High.Date || null }
+              : null,
+            source: fearGreed.Source || ""
+          }
+        : null,
+    stocktwits:
+      stocktwits && stocktwits.Available
+        ? {
+            bullishPercent: toNumber(stocktwits.Bullish_Percent),
+            taggedPosts: toNumber(stocktwits.Tagged_Posts, 0),
+            bullishPosts: toNumber(stocktwits.Bullish_Posts, 0),
+            bearishPosts: toNumber(stocktwits.Bearish_Posts, 0),
+            posts: toNumber(stocktwits.Posts, 0),
+            baselineSnapshots: toNumber(stocktwits.Baseline_Snapshots, 0),
+            baselineNeeded: toNumber(stocktwits.Baseline_Needed, 24),
+            spanMinutes: toNumber(stocktwits.Span_Minutes, 0),
+            baselineReady: Boolean(stocktwits.Baseline_Ready),
+            usualBullishPercent: toNullableNumber(stocktwits.Usual_Bullish_Percent),
+            versusUsual: stocktwits.Versus_Usual || null,
+            source: stocktwits.Source || ""
+          }
+        : null
+  };
+}
+
+// Nvidia -> Bitcoin: when Nvidia clearly moved on its own news, did Bitcoin
+// follow beyond the whole stock market? (backend spillover.py)
+export async function getNvidiaToBitcoin() {
+  const payload = await fetchJson("/api/spillover/nvidia-to-bitcoin");
+  if (!payload?.available) {
+    return null;
+  }
+  const horizon = (raw) =>
+    raw && raw.enough
+      ? {
+          windows: toNumber(raw.windows, 0),
+          barPercent: toNullableNumber(raw.barPercent),
+          clearCases: toNumber(raw.clearCases, 0),
+          sameDirection: toNumber(raw.sameDirection, 0),
+          verdict: raw.verdict,
+          typicalAfterClear: toNullableNumber(raw.typicalBitcoinAfterClear),
+          typicalOtherwise: toNullableNumber(raw.typicalBitcoinOtherwise),
+          cases: (raw.cases || []).map((c) => ({
+            start: c.start,
+            nvidiaVsMarket: toNullableNumber(c.nvidiaVsMarket),
+            bitcoinBeyondMarket: toNullableNumber(c.bitcoinBeyondMarket),
+            sameDirection: Boolean(c.sameDirection),
+            title: c.title || "",
+            sourceUrl: c.sourceUrl || null
+          }))
+        }
+      : null;
+  return {
+    since: payload.since || null,
+    hour: horizon(payload.horizons?.["1"]),
+    day: horizon(payload.horizons?.["24"])
+  };
+}
+
+// Coming up: scheduled events with countdowns and what each asset did the
+// previous times (backend events.py).
+export async function getUpcomingEvents() {
+  const payload = await fetchJson("/api/events/upcoming");
+  const history = (raw) =>
+    raw
+      ? {
+          cases: toNumber(raw.cases, 0),
+          verdict: raw.verdict,
+          typicalMovePercent: toNullableNumber(raw.typicalMovePercent),
+          ordinaryDayPercent: toNullableNumber(raw.ordinaryDayPercent),
+          aboveOrdinary: toNullableNumber(raw.aboveOrdinary),
+          last: (raw.last || []).map((x) => ({ time: x.time, changePercent: toNullableNumber(x.changePercent) }))
+        }
+      : null;
+  return (payload?.events || []).map((e) => ({
+    kind: e.kind,
+    title: e.title,
+    time: e.time,
+    estimated: Boolean(e.estimated),
+    whatItIs: e.whatItIs || "",
+    source: e.source || "",
+    sourceUrl: e.sourceUrl || null,
+    history: e.history ? { BTC: history(e.history.BTC), NVDA: history(e.history.NVDA) } : null
+  }));
+}
+
+// Has this happened before? Similar earlier headlines and what the price did
+// after each (backend similar.py).
+export async function getSimilarNews(symbol, signalId) {
+  return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/news/${encodeURIComponent(signalId)}/similar`);
+}
+
+// Glossary: plain explanations for terms a reader might not know (backend
+// glossary.py); used by components/Explain.jsx.
+export async function getGlossary() {
+  return fetchJson("/api/glossary");
 }

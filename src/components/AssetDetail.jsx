@@ -1,6 +1,12 @@
 import React from "react";
-import NewsImpactHistory from "./NewsImpactHistory";
+import Explain from "./Explain";
+import AssetEvidenceStrip from "./AssetEvidenceStrip";
+import StoriesAndNeighbours from "./StoriesAndNeighbours";
+import MarketPulse from "./MarketPulse";
+import { OutlookSection, RisksSection, WatchSection, WhatChanged } from "./MoodSections";
 import AssetIcon from "./AssetIcon";
+import AiFreshness from "./AiFreshness";
+import PriceAsOf from "./PriceAsOf";
 import useCountUp from "../hooks/useCountUp";
 import usePriceStats, { PRICE_RANGE_OPTIONS } from "../hooks/usePriceStats";
 import { handleSpotlightMove } from "../utils/spotlight";
@@ -8,8 +14,11 @@ import ConfidenceCalibration from "./ConfidenceCalibration";
 import MacroTakeaway from "./MacroTakeaway";
 import RangeToggle from "./RangeToggle";
 import Tooltip from "./Tooltip";
+import { changeClass } from "../utils/changeDirection";
+import ChangeSymbol from "./ChangeSymbol";
 import {
   confidenceNumberDescription,
+  formatPercent,
   getCalibratedConfidence,
   heroConfidenceDescription,
   tagDescription
@@ -28,11 +37,7 @@ function formatCurrency(value, digits = 2) {
   }).format(value);
 }
 
-function formatDelta(value) {
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-export default function AssetDetail({ asset, macroRows, onBack }) {
+export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
   const priceDigits = asset.symbol === "BTC" ? 0 : 2;
   const animatedPrice = useCountUp(asset.currentPrice);
   const animatedConfidence = useCountUp(asset.confidence);
@@ -72,10 +77,12 @@ export default function AssetDetail({ asset, macroRows, onBack }) {
             </div>
             <div className="asset-card__price-line">
               <strong>{formatCurrency(animatedPrice, priceDigits)}</strong>
-              <p className={`asset-change ${asset.change24h >= 0 ? "positive" : "negative"}`}>
-                {asset.change24h >= 0 ? "▲" : "▼"} {formatDelta(asset.change24h)} <span>(24h)</span>
+              <p className={`asset-change ${changeClass(asset.change24h)}`}>
+                <ChangeSymbol value={asset.change24h} /> {formatPercent(asset.change24h)}{" "}
+                <span>(24h)</span>
               </p>
             </div>
+            <PriceAsOf time={asset.currentPriceTime} />
           </div>
         </div>
 
@@ -134,37 +141,29 @@ export default function AssetDetail({ asset, macroRows, onBack }) {
         </div>
       </div>
 
-      <div className="detail-grid">
-        <div className="detail-grid__left">
-          <section className="panel">
-            <div className="panel__header">
-              <div>
-                <p className="panel__eyebrow">News impact history</p>
-                <h3>What each headline actually did to price</h3>
-              </div>
-            </div>
+      <MarketPulse asset={asset} />
 
-            <NewsImpactHistory
-              impactList={asset.newsImpact}
-              trackRecord={asset.trackRecord}
-              weeklyHighlights={asset.weeklyHighlights}
-              priceDigits={priceDigits}
-              assetName={asset.name}
-            />
-          </section>
-        </div>
+      <AssetEvidenceStrip asset={asset} onOpenNews={onOpenNews} />
 
-        <div className="detail-grid__right">
+      <StoriesAndNeighbours asset={asset} />
+
+      {/* Reading order 1 -> 6 in rows: 1|2 and 3|4 side by side (each pair
+          the same height), then the outlook and watch list at full width,
+          where their cards sit side by side instead of stacking into one
+          long column. */}
+      <AiFreshness asset={asset} className="ai-freshness--banner" />
+      <div className="detail-story">
           <section className="panel detail-section">
             <p className="detail-section__index">1. Current situation</p>
-            <p>{asset.currentSituation}</p>
+            <p><Explain text={asset.currentSituation} /></p>
+            <WhatChanged asset={asset} />
           </section>
 
           <section className="panel detail-section">
             <p className="detail-section__index">2. Why it is moving</p>
             <ul className="bullet-list">
               {asset.whyMovingPoints.map((point) => (
-                <li key={point}>{point}</li>
+                <li key={point}><Explain text={point} /></li>
               ))}
             </ul>
           </section>
@@ -178,64 +177,18 @@ export default function AssetDetail({ asset, macroRows, onBack }) {
                 </Tooltip>
               ))}
             </div>
-            <p>{asset.realWorldContext}</p>
+            <p><Explain text={asset.realWorldContext} /></p>
             <MacroTakeaway asset={asset} macroRows={macroRows} />
           </section>
 
-          <section className="panel detail-section">
-            <p className="detail-section__index">4. Risks and opportunities</p>
-            <div className="detail-split">
-              <div>
-                <span>Risks</span>
-                <ul className="bullet-list bullet-list--compact">
-                  {asset.risks.map((risk) => (
-                    <li key={risk}>{risk}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <span>Opportunities</span>
-                <ul className="bullet-list bullet-list--compact">
-                  {asset.opportunities.map((opportunity) => (
-                    <li key={opportunity}>{opportunity}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </section>
-
-          <section className="panel detail-section">
-            <p className="detail-section__index">5. Outlook / future scenarios</p>
-            <div className="scenario-grid">
-              <article>
-                <span>Base case</span>
-                <p>{asset.outlook.base}</p>
-              </article>
-              <article>
-                <span>Bull case</span>
-                <p>{asset.outlook.bull}</p>
-              </article>
-              <article>
-                <span>Bear case</span>
-                <p>{asset.outlook.bear}</p>
-              </article>
-            </div>
-          </section>
-
-          <section className="panel detail-section">
-            <p className="detail-section__index">6. What to watch next</p>
-            <ul className="watch-list">
-              {asset.watchNext.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-        </div>
+          <RisksSection asset={asset} />
+          <OutlookSection asset={asset} wide />
+          <WatchSection asset={asset} wide />
       </div>
 
       <footer className="detail-ai-footer">
         <span>AI Insight</span>
-        <p>{asset.aiInsight}</p>
+        <p><Explain text={asset.aiInsight} /></p>
       </footer>
     </section>
   );

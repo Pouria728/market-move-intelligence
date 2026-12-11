@@ -3,9 +3,11 @@ import AboutPanel from "./components/AboutPanel";
 import AssetCard from "./components/AssetCard";
 import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
+import NewsHistoryPage from "./components/NewsHistoryPage";
 import useMacroSnapshot from "./hooks/useMacroSnapshot";
 import { getAssetDetail, getOverviewAssets } from "./api/dashboardApi";
 import { markVisited } from "./utils/lastVisit";
+import { dismissBootScreen } from "./utils/bootScreen";
 
 function BrandMark() {
   return (
@@ -18,15 +20,54 @@ function BrandMark() {
   );
 }
 
+// Placeholder shaped like an asset card, shown while data is on its way -
+// the page keeps its layout instead of jumping when the real card lands.
+function SkeletonCard() {
+  return (
+    <div className="skeleton-card" aria-hidden="true">
+      <div className="skeleton-row">
+        <span className="skeleton skeleton--pill" />
+        <span className="skeleton skeleton--pill" />
+      </div>
+      <div className="skeleton-row skeleton-row--title">
+        <span className="skeleton skeleton--icon" />
+        <div className="skeleton-stack">
+          <span className="skeleton skeleton--heading" />
+          <span className="skeleton skeleton--price" />
+        </div>
+      </div>
+      <span className="skeleton skeleton--block" />
+      <div className="skeleton-columns">
+        <div className="skeleton-stack">
+          <span className="skeleton skeleton--line" />
+          <span className="skeleton skeleton--line" />
+          <span className="skeleton skeleton--line skeleton--short" />
+        </div>
+        <div className="skeleton-stack">
+          <span className="skeleton skeleton--line" />
+          <span className="skeleton skeleton--line" />
+          <span className="skeleton skeleton--line skeleton--short" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [assets, setAssets] = useState([]);
   const [selectedAssetId, setSelectedAssetId] = useState(null);
   const [selectedAssetDetail, setSelectedAssetDetail] = useState(null);
+  // Which asset the News history page is showing; null = not on that page.
+  const [newsAssetId, setNewsAssetId] = useState(null);
 
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [overviewError, setOverviewError] = useState(null);
+  // Flips once the boot screen has fully faded out - entrance animations
+  // and number count-ups wait for it, so they play where they can be seen
+  // instead of behind the loader.
+  const [isReady, setIsReady] = useState(false);
   const [detailError, setDetailError] = useState(null);
 
   // Shared by both assets (it's the same broad market for either one), so
@@ -61,8 +102,16 @@ export default function App() {
           setOverviewError("Could not load dashboard overview data.");
         }
       } finally {
+        // Only the request that is still current may lift the boot screen -
+        // a discarded one (StrictMode's double mount, an unmount) finishing
+        // first would otherwise reveal an empty page while data is in flight.
         if (isMounted) {
           setOverviewLoading(false);
+          dismissBootScreen().then(() => {
+            if (isMounted) {
+              setIsReady(true);
+            }
+          });
         }
       }
     }
@@ -117,15 +166,33 @@ export default function App() {
 
   function handleBackToOverview() {
     setSelectedAssetId(null);
+    setNewsAssetId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleOpenAssetDetail(assetId) {
     markVisited(assetId);
+    setNewsAssetId(null);
     setSelectedAssetId(assetId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenNews(assetId) {
+    setSelectedAssetId(null);
+    setNewsAssetId(assetId || newsAssetId || assets[0]?.id || null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
-    <div className="app">
+    <div className={`app${isReady ? " is-ready" : ""}`}>
+      {/* Slow-breathing light behind the whole page - the same violet / blue
+          / cyan as the boot screen, turned right down so it never competes
+          with the text. Fixed, so it stays put while the content scrolls. */}
+      <div className="app-ambient" aria-hidden="true">
+        <span className="app-ambient__violet" />
+        <span className="app-ambient__blue" />
+        <span className="app-ambient__cyan" />
+      </div>
       <header className="app-header">
         <div className="brand-block">
           <BrandMark />
@@ -140,7 +207,7 @@ export default function App() {
         <nav className="main-nav" aria-label="Primary">
           <button
             type="button"
-            className={!selectedAsset ? "is-active" : ""}
+            className={!selectedAssetId && !newsAssetId ? "is-active" : ""}
             onClick={handleBackToOverview}
           >
             Overview
@@ -156,6 +223,15 @@ export default function App() {
               {asset.symbol}
             </button>
           ))}
+
+          <button
+            type="button"
+            className={`main-nav__news${newsAssetId ? " is-active" : ""}`}
+            onClick={() => handleOpenNews()}
+            disabled={assets.length === 0}
+          >
+            News history
+          </button>
         </nav>
 
         <div className="header-actions">
@@ -165,7 +241,9 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {!selectedAssetId ? (
+        {newsAssetId ? (
+          <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
+        ) : !selectedAssetId ? (
           <section className="overview-page">
             <div className="page-intro">
               <div>
@@ -186,29 +264,44 @@ export default function App() {
 
             {overviewLoading ? (
               <div className="overview-stack">
-                <div className="section-note">Loading market overview...</div>
+                <SkeletonCard />
+                <SkeletonCard />
               </div>
             ) : overviewError ? (
               <div className="overview-stack">
-                <div className="section-note">{overviewError}</div>
+                <div className="load-error" role="alert">
+                  <strong>The market data could not be loaded.</strong>
+                  <p>The data service may be offline. Make sure the backend is running, then try again.</p>
+                  <button type="button" className="section-badge" onClick={() => window.location.reload()}>
+                    Try again
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="overview-stack">
                 {assets.map((asset) => (
-                  <AssetCard key={asset.id} asset={asset} macroRows={macroRows} onOpen={setSelectedAssetId} />
+                  <AssetCard
+                    key={asset.id}
+                    asset={asset}
+                    macroRows={macroRows}
+                    onOpen={setSelectedAssetId}
+                    onOpenNews={handleOpenNews}
+                    ready={isReady}
+                  />
                 ))}
               </div>
             )}
           </section>
         ) : detailLoading ? (
-          <section className="overview-page">
+          <section className="overview-page" aria-busy="true">
             <div className="page-intro">
               <div>
                 <p className="section-eyebrow">Asset Detail</p>
-                <h2>Loading full analysis...</h2>
+                <h2>Loading full analysis</h2>
               </div>
               <p>Fetching news impact history, track record, and AI analysis.</p>
             </div>
+            <SkeletonCard />
           </section>
         ) : detailError ? (
           <section className="overview-page">
@@ -225,7 +318,12 @@ export default function App() {
             </button>
           </section>
         ) : selectedAsset ? (
-          <AssetDetail asset={selectedAsset} macroRows={macroRows} onBack={handleBackToOverview} />
+          <AssetDetail
+            asset={selectedAsset}
+            macroRows={macroRows}
+            onBack={handleBackToOverview}
+            onOpenNews={handleOpenNews}
+          />
         ) : null}
       </main>
     </div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { formatPercent } from "../utils/impactFormat";
+import { changeClass } from "../utils/changeDirection";
 
 export function formatCurrency(value, digits = 2) {
   if (value === null || value === undefined) {
@@ -21,7 +22,7 @@ export default function ImpactStep({ label, price, deltaPercent, digits, pending
       <strong>{pending ? "Pending" : formatCurrency(price, digits)}</strong>
       {showDelta ? (
         deltaPercent !== null && deltaPercent !== undefined ? (
-          <small className={deltaPercent >= 0 ? "positive" : "negative"}>{formatPercent(deltaPercent)}</small>
+          <small className={changeClass(deltaPercent)}>{formatPercent(deltaPercent)}</small>
         ) : (
           <small>—</small>
         )

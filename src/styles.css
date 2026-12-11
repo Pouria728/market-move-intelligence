@@ -12,8 +12,9 @@
   --text: #f1f5fb;
   --muted: #8da0bc;
   --muted-strong: #becadd;
-  --positive: #8bd91f;
-  --negative: #ff708f;
+  --positive: #089981;
+  --negative: #f23645;
+  --flat: #a8c8f0;
   --macro: #69a7ff;
   --ai: #8d68ff;
   --neutral: #34435b;
@@ -800,6 +801,21 @@ body::before {
   color: var(--negative);
 }
 
+/* A change that rounds to 0.00% - neither green nor red: a pale, calm ice
+   blue ("still water"), paler than --tone-why so the two never get confused. */
+.neutral {
+  color: var(--flat);
+}
+
+/* The "didn't move" mark: a thin drawn line instead of a heavy glyph. */
+.flat-mark {
+  display: inline-block;
+  width: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
 .latest-impact-card,
 .range-card,
 .detail-badge,
@@ -1269,13 +1285,13 @@ body::before {
 }
 
 .tag--bullish {
-  background: rgba(132, 204, 22, 0.11);
-  color: #b6ec5b;
-  border-color: rgba(132, 204, 22, 0.22);
+  background: rgba(8, 153, 129, 0.11);
+  color: #089981;
+  border-color: rgba(8, 153, 129, 0.22);
 }
 
 .tag--bullish::before {
-  background: #a8e43f;
+  background: #089981;
 }
 
 /* Color is reserved for the calls that actually matter (Bullish/Bearish,
@@ -2287,14 +2303,14 @@ body::before {
 }
 
 .impact-card__takeaway--confirmed {
-  border-color: rgba(139, 217, 31, 0.28);
-  background: rgba(139, 217, 31, 0.08);
+  border-color: rgba(8, 153, 129, 0.28);
+  background: rgba(8, 153, 129, 0.08);
   color: var(--text);
 }
 
 .impact-card__takeaway--against {
-  border-color: rgba(255, 112, 143, 0.28);
-  background: rgba(255, 112, 143, 0.08);
+  border-color: rgba(242, 54, 69, 0.28);
+  background: rgba(242, 54, 69, 0.08);
   color: var(--text);
 }
 
@@ -2406,14 +2422,14 @@ body::before {
 
 .outcome-pill--confirmed {
   color: var(--positive);
-  background: rgba(139, 217, 31, 0.12);
-  border-color: rgba(139, 217, 31, 0.28);
+  background: rgba(8, 153, 129, 0.12);
+  border-color: rgba(8, 153, 129, 0.28);
 }
 
 .outcome-pill--against {
   color: var(--negative);
-  background: rgba(255, 112, 143, 0.12);
-  border-color: rgba(255, 112, 143, 0.28);
+  background: rgba(242, 54, 69, 0.12);
+  border-color: rgba(242, 54, 69, 0.28);
 }
 
 .outcome-pill--inconclusive {
@@ -2429,13 +2445,13 @@ body::before {
 }
 
 .tag--bearish {
-  background: rgba(255, 112, 143, 0.11);
-  color: #ff9fb4;
-  border-color: rgba(255, 112, 143, 0.24);
+  background: rgba(242, 54, 69, 0.11);
+  color: #f23645;
+  border-color: rgba(242, 54, 69, 0.24);
 }
 
 .tag--bearish::before {
-  background: #ff7d98;
+  background: #f23645;
 }
 
 .detail-section {
@@ -2615,4 +2631,1887 @@ body::before {
     padding: 18px;
   }
 
+}
+
+/* ==== Load & entrance choreography ==== */
+
+/* Header and intro wait behind the boot screen, then slide in once it has
+   faded - so the first thing that moves after loading is the page itself. */
+.app-header,
+.page-intro {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.8s var(--ease-premium), transform 0.8s var(--ease-premium);
+}
+
+.page-intro {
+  transform: translateY(14px);
+  transition-delay: 0.12s;
+}
+
+.app.is-ready .app-header,
+.app.is-ready .page-intro {
+  opacity: 1;
+  transform: none;
+}
+
+/* Cards follow the intro instead of landing with it. */
+.overview-stack > .asset-card {
+  --reveal-delay: 220ms;
+}
+
+/* The range bar draws itself from the left edge to where price sits now,
+   in step with the price count-up above it. */
+.range-track__fill {
+  transition: width 2s var(--ease-premium) 0.5s;
+}
+
+.range-track__marker {
+  opacity: 0;
+  transition:
+    left 2s var(--ease-premium) 0.5s,
+    opacity 0.4s ease 0.5s;
+}
+
+.range-track__marker.is-shown {
+  opacity: 1;
+}
+
+/* Skeleton placeholders: same rhythm as a real card, with a slow light
+   sweep so a wait reads as "on its way", not "stuck". */
+.skeleton-card {
+  display: grid;
+  gap: 22px;
+  padding: 28px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.skeleton-row,
+.skeleton-columns {
+  display: flex;
+  gap: 10px;
+}
+
+.skeleton-row--title {
+  gap: 18px;
+  align-items: center;
+}
+
+.skeleton-columns {
+  gap: 32px;
+}
+
+.skeleton-columns > * {
+  flex: 1;
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 12px;
+  flex: 1;
+}
+
+.skeleton {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(
+    100deg,
+    rgba(122, 140, 166, 0.08) 30%,
+    rgba(122, 140, 166, 0.2) 50%,
+    rgba(122, 140, 166, 0.08) 70%
+  );
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+
+.skeleton--pill { width: 96px; height: 24px; border-radius: var(--radius-pill); }
+.skeleton--icon { width: 64px; height: 64px; border-radius: 18px; flex: none; }
+.skeleton--heading { width: 180px; height: 28px; }
+.skeleton--price { width: 240px; height: 40px; }
+.skeleton--block { height: 96px; border-radius: var(--radius-soft); }
+.skeleton--line { height: 14px; }
+.skeleton--short { width: 60%; }
+
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+.load-error {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 28px;
+  border-radius: var(--radius-panel);
+  border: 1px solid color-mix(in srgb, var(--negative) 35%, transparent);
+  background: var(--surface);
+}
+
+.load-error p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.load-error button {
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .skeleton-columns {
+    flex-direction: column;
+  }
+  .skeleton--price { width: 160px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-header,
+  .page-intro {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .range-track__fill,
+  .range-track__marker {
+    transition: none;
+  }
+  .range-track__marker { opacity: 1; }
+  .skeleton { animation: none; }
+}
+
+/* ==== Colour system: breaking up the single navy ==== */
+
+:root {
+  /* One colour per kind of information, used the same way everywhere:
+     violet = AI, blue = why / macro forces, cyan = real-world context.
+     The asset's own brand colour stays reserved for the asset itself. */
+  --tone-ai: #9b82ff;
+  --tone-why: #6fa8ff;
+  --tone-context: #3fd0c9;
+}
+
+/* Living background: the boot screen's breathing light, carried into the
+   page at a fraction of the strength and on long, slow cycles. */
+.app-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app-ambient span {
+  position: absolute;
+  border-radius: 50%;
+  will-change: opacity, transform;
+}
+
+.app-ambient__violet {
+  width: 80vmax;
+  height: 80vmax;
+  left: -30vmax;
+  top: -25vmax;
+  background: radial-gradient(circle, rgba(124, 92, 255, 0.16), transparent 62%);
+  animation: ambient-breathe 16s ease-in-out infinite;
+}
+
+.app-ambient__blue {
+  width: 80vmax;
+  height: 80vmax;
+  right: -32vmax;
+  top: 10vmax;
+  background: radial-gradient(circle, rgba(80, 140, 255, 0.13), transparent 62%);
+  animation: ambient-breathe 16s ease-in-out -8s infinite;
+}
+
+.app-ambient__cyan {
+  width: 90vmax;
+  height: 60vmax;
+  left: 10vmax;
+  bottom: -35vmax;
+  background: radial-gradient(ellipse, rgba(46, 170, 230, 0.09), transparent 62%);
+  animation: ambient-breathe 22s ease-in-out -5s infinite;
+}
+
+@keyframes ambient-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.92) translate(0, 0); }
+  50% { opacity: 1; transform: scale(1.06) translate(2vmax, 1.5vmax); }
+}
+
+/* Header: a thin violet-to-blue light along its lower edge. */
+.app-header::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(155, 130, 255, 0.7), rgba(111, 168, 255, 0.7), transparent);
+  pointer-events: none;
+}
+
+/* Page title picks up a faint lavender instead of flat white. */
+.page-intro h2 {
+  background: linear-gradient(100deg, #ffffff 30%, #cdbfff 75%, #a9c9ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Cards: an indigo sheen from the top-left instead of one flat navy. */
+.asset-card,
+.detail-hero,
+.panel,
+.detail-ai-footer {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(124, 92, 255, 0.09), transparent 55%),
+    radial-gradient(100% 70% at 100% 100%, rgba(70, 140, 255, 0.06), transparent 55%),
+    linear-gradient(180deg, rgba(12, 18, 36, 0.97), rgba(8, 13, 27, 0.98));
+}
+
+/* Each column speaks in its own colour: heading, dot and a faint wash. */
+.asset-card__column--now { --section-tone: var(--asset-accent); }
+.asset-card__column--why { --section-tone: var(--tone-why); }
+.asset-card__column--context { --section-tone: var(--tone-context); }
+
+/* A soft pool of the section colour behind its heading only - a fixed
+   size, so a tall column does not turn into a tinted rectangle. */
+.asset-card__column[class*="--"] {
+  background: radial-gradient(
+      ellipse 70% 100% at 18% 0%,
+      color-mix(in srgb, var(--section-tone) 9%, transparent),
+      transparent 70%
+    )
+    no-repeat top left / 100% 200px;
+}
+
+.asset-card__column[class*="--"] header p {
+  color: var(--section-tone);
+}
+
+.asset-card__column[class*="--"] header p::before {
+  background: var(--section-tone);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--section-tone) 50%, transparent);
+}
+
+/* AI insight strip: violet, so "this is the AI talking" is recognisable
+   at a glance anywhere on the page. */
+.ai-footer,
+.detail-ai-footer {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--tone-ai) 12%, transparent), transparent 70%),
+    rgba(9, 14, 28, 0.85);
+  border-top-color: color-mix(in srgb, var(--tone-ai) 22%, transparent);
+}
+
+.ai-footer span,
+.detail-ai-footer span {
+  color: var(--tone-ai);
+}
+
+.ai-footer span::before,
+.detail-ai-footer span::before {
+  background: var(--tone-ai);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tone-ai) 55%, transparent);
+}
+
+/* Market mood block: carries the asset's colour faintly, so the card's
+   right edge isn't another grey box. */
+.mood-block {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--asset-accent) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(18, 27, 45, 0.9), rgba(11, 18, 31, 0.9));
+  border-color: color-mix(in srgb, var(--asset-accent) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-ambient span { animation: none; }
+}
+
+/* ==== Heat: light that points at what matters (see src/utils/heat.js) ==== */
+
+/* Flame flicker: deliberately irregular steps, and two layers running on
+   different lengths, so it never settles into a visible loop. */
+@keyframes heat-flicker {
+  0% { opacity: 0.72; transform: scale(1, 1); }
+  9% { opacity: 0.95; transform: scale(1.01, 1.04); }
+  17% { opacity: 0.68; transform: scale(0.99, 0.98); }
+  26% { opacity: 1; transform: scale(1.02, 1.06); }
+  38% { opacity: 0.8; transform: scale(1, 1.01); }
+  47% { opacity: 0.93; transform: scale(1.01, 1.05); }
+  58% { opacity: 0.66; transform: scale(0.99, 0.97); }
+  71% { opacity: 1; transform: scale(1.02, 1.07); }
+  84% { opacity: 0.78; transform: scale(1, 1.01); }
+  100% { opacity: 0.72; transform: scale(1, 1); }
+}
+
+@keyframes heat-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.98); }
+  50% { opacity: 0.85; transform: scale(1.02); }
+}
+
+/* -- Headline panel -- */
+.heat {
+  position: relative;
+  isolation: isolate;
+}
+
+.heat--warm::before,
+.heat--blaze::before,
+.heat--blaze::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.heat--warm::before {
+  inset: 0;
+  background: radial-gradient(
+    110% 90% at 50% 105%,
+    color-mix(in srgb, var(--asset-accent) 34%, transparent),
+    transparent 72%
+  );
+  animation: heat-breathe 5s ease-in-out infinite;
+}
+
+.heat--warm {
+  border-color: color-mix(in srgb, var(--asset-accent) 32%, var(--border));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--asset-accent) 9%, transparent);
+}
+
+/* Flame: heat rising from the bottom edge, a hotter core inside it. */
+.heat--blaze::before {
+  inset: 0;
+  transform-origin: 50% 100%;
+  background: radial-gradient(
+    120% 100% at 50% 110%,
+    color-mix(in srgb, var(--asset-accent) 55%, transparent),
+    color-mix(in srgb, var(--asset-accent) 16%, transparent) 55%,
+    transparent 80%
+  );
+  animation: heat-flicker 3.3s ease-in-out infinite;
+}
+
+.heat--blaze::after {
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  height: 55%;
+  transform-origin: 50% 100%;
+  background: radial-gradient(
+    60% 80% at 50% 100%,
+    color-mix(in srgb, var(--asset-accent-strong, var(--asset-accent)) 30%, transparent),
+    transparent 75%
+  );
+  filter: blur(8px);
+  animation: heat-flicker 4.9s ease-in-out -1.2s infinite;
+}
+
+.heat--blaze {
+  border-color: color-mix(in srgb, var(--asset-accent) 45%, var(--border));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--asset-accent) 14%, transparent);
+}
+
+/* Small ember beside the time stamp of a warm/hot headline. */
+.ember {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--asset-accent);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--asset-accent) 70%, transparent);
+  animation: heat-flicker 2.4s ease-in-out infinite;
+}
+
+.heat--warm .ember {
+  animation: heat-breathe 3s ease-in-out infinite;
+}
+
+/* -- Price: a big move glows in its own direction's colour -- */
+.price-heat--up { --move-tone: var(--positive); }
+.price-heat--down { --move-tone: var(--negative); }
+
+.price-heat--warm,
+.price-heat--blaze {
+  position: relative;
+  isolation: isolate;
+}
+
+.price-heat--warm::before,
+.price-heat--blaze::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -40px;
+  top: -30px;
+  width: 420px;
+  height: calc(100% + 60px);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--move-tone) 30%, transparent),
+    transparent
+  );
+  filter: blur(12px);
+}
+
+.price-heat--warm::before {
+  animation: heat-breathe 5s ease-in-out infinite;
+}
+
+.price-heat--blaze::before {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--move-tone) 48%, transparent),
+    transparent
+  );
+  animation: heat-flicker 3.7s ease-in-out infinite;
+}
+
+.price-heat--blaze .asset-change {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--move-tone) 60%, transparent);
+}
+
+/* -- Card edge: the accent line on top burns as hot as the card -- */
+.card-heat--warm::after {
+  animation: heat-breathe 5s ease-in-out infinite;
+}
+
+.card-heat--blaze::after {
+  height: 2px;
+  animation: heat-flicker 3.1s ease-in-out infinite;
+}
+
+.card-heat--calm::after {
+  opacity: 0.45;
+}
+
+/* -- Section dots breathe, each on its own beat; on a hot card the
+      "what is happening now" dot burns like an ember. -- */
+@keyframes dot-breathe {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.asset-card__column header p::before,
+.ai-footer span::before {
+  animation: dot-breathe 3.6s ease-in-out infinite;
+}
+
+.asset-card__column--why header p::before { animation-delay: -1.2s; }
+.asset-card__column--context header p::before { animation-delay: -2.4s; }
+.ai-footer span::before { animation-duration: 4.4s; }
+
+.card-heat--blaze .asset-card__column--now header p::before {
+  animation: heat-flicker 2.2s ease-in-out infinite;
+}
+
+/* -- Reading flow: once a card is on screen, its sections come in one after
+      another, left to right, top to bottom - an invitation to read on. -- */
+.asset-card.reveal .asset-card__column > *,
+.asset-card.reveal .asset-card__stats > *,
+.asset-card.reveal .ai-footer > * {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.7s var(--ease-premium), transform 0.7s var(--ease-premium);
+  transition-delay: calc(var(--col-delay, 0ms) + var(--item-delay, 0ms));
+}
+
+.asset-card.reveal.is-visible .asset-card__column > *,
+.asset-card.reveal.is-visible .asset-card__stats > *,
+.asset-card.reveal.is-visible .ai-footer > * {
+  opacity: 1;
+  transform: none;
+}
+
+.asset-card__column--now { --col-delay: 500ms; }
+.asset-card__column--why { --col-delay: 750ms; }
+.asset-card__column--context { --col-delay: 1000ms; }
+.asset-card__stats { --col-delay: 1250ms; }
+.ai-footer { --col-delay: 1450ms; }
+
+.asset-card__column > :nth-child(2),
+.asset-card__stats > :nth-child(2),
+.ai-footer > :nth-child(2) { --item-delay: 120ms; }
+.asset-card__column > :nth-child(3) { --item-delay: 240ms; }
+.asset-card__column > :nth-child(4) { --item-delay: 360ms; }
+.asset-card__column > :nth-child(5) { --item-delay: 480ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .heat::before,
+  .heat::after,
+  .ember,
+  .price-heat--warm::before,
+  .price-heat--blaze::before,
+  .card-heat--warm::after,
+  .card-heat--blaze::after,
+  .asset-card__column header p::before,
+  .ai-footer span::before {
+    animation: none !important;
+  }
+  .asset-card.reveal .asset-card__column > *,
+  .asset-card.reveal .asset-card__stats > *,
+  .asset-card.reveal .ai-footer > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ==== News history: its own tab, page and shortcuts ==== */
+
+/* The News tab carries a small breathing violet dot so it reads as "there
+   is a live feed here", not as one more plain label. */
+.main-nav button.main-nav__news {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.main-nav button.main-nav__news::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone-ai);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tone-ai) 70%, transparent);
+  animation: dot-breathe 3s ease-in-out infinite;
+}
+
+.main-nav button.main-nav__news:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Bitcoin / NVIDIA switch - each option lights up in its own brand colour. */
+.asset-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: rgba(10, 16, 30, 0.8);
+}
+
+.asset-switch__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.35s var(--ease-premium), color 0.35s var(--ease-premium);
+}
+
+.asset-switch__option i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--switch-accent);
+  opacity: 0.5;
+  transition: opacity 0.35s ease, box-shadow 0.35s ease;
+}
+
+.asset-switch__option:hover {
+  color: var(--muted-strong);
+}
+
+.asset-switch__option.is-active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--switch-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--switch-accent) 35%, transparent);
+}
+
+.asset-switch__option.is-active i {
+  opacity: 1;
+  box-shadow: 0 0 10px var(--switch-accent);
+}
+
+.news-page__panel {
+  padding: 24px;
+  animation: news-page-in 0.7s var(--ease-premium);
+}
+
+@keyframes news-page-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.news-page__loading {
+  display: grid;
+  gap: 14px;
+}
+
+/* "All headlines →" under the latest headline on each overview card. */
+.all-headlines-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--asset-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.all-headlines-link span {
+  transition: transform 0.3s var(--ease-premium);
+}
+
+.all-headlines-link:hover span {
+  transform: translateX(4px);
+}
+
+@media (max-width: 640px) {
+  .news-page__panel { padding: 16px; }
+  .asset-switch__option { padding: 7px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-nav button.main-nav__news::before,
+  .news-page__panel {
+    animation: none;
+  }
+}
+
+/* Asset page: the story gets two even columns (sections 1-3 | 4-6) now
+   that the headline feed lives on the News history page. */
+.detail-grid--story {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Plain-sentence track record + this week's top mover + the way to the
+   full News history - the asset page's bridge to the evidence. */
+.evidence-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  gap: 22px;
+  align-items: start;
+}
+
+.evidence-strip__action {
+  align-self: center;
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+
+/* Full-width row: today's main story vs its measured record. Sits above
+   the button row, so the button moves to its own row on the right. */
+.evidence-strip__check {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  display: grid;
+  gap: 4px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.evidence-strip__check strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.evidence-strip__record,
+.evidence-strip__highlight {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.evidence-strip__highlight {
+  padding-left: 22px;
+  border-left: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.evidence-strip .detail-section__index,
+.pulse .detail-section__index {
+  margin-bottom: 6px;
+}
+
+/* Same body text as the numbered sections below. */
+.evidence-strip__sentence {
+  margin: 0;
+  color: var(--muted-strong);
+  line-height: 1.8;
+}
+
+.evidence-strip__headline {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.evidence-strip__headline a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.evidence-strip__headline a:hover {
+  text-decoration: underline;
+}
+
+.evidence-strip__aside {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.evidence-strip .outcome-pill {
+  justify-self: start;
+}
+
+.evidence-strip__button.ghost-button {
+  width: auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .detail-grid--story,
+  .evidence-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .evidence-strip__highlight {
+    padding-left: 0;
+    padding-top: 18px;
+    border-left: 0;
+    border-top: 1px solid rgba(126, 143, 168, 0.14);
+  }
+
+  .evidence-strip__check,
+  .evidence-strip__action {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/* "Right now" cards: who is trading | how people feel | what people are
+   posting. Each card: sentence -> small visual -> short table -> note. */
+.pulse {
+  display: grid;
+  grid-template-columns: repeat(var(--pulse-cards, 3), minmax(0, 1fr));
+  gap: 0;
+}
+
+.pulse__card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+  padding: 0 24px;
+}
+
+.pulse__card:first-child {
+  padding-left: 0;
+}
+
+.pulse__card:last-child {
+  padding-right: 0;
+}
+
+.pulse__card + .pulse__card {
+  border-left: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.pulse .detail-section__index {
+  margin-bottom: 0;
+}
+
+.pulse__reading {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.pulse__sentence {
+  margin: 0;
+  color: var(--muted-strong);
+  line-height: 1.7;
+}
+
+.pulse__detail {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pulse__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Full-width line under the cards: do news, mood and money agree? */
+.pulse__alignment {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.alignment__sentence {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.alignment__tag {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.alignment__tag--mismatch {
+  color: var(--risk);
+  background: rgba(242, 169, 63, 0.12);
+  border: 1px solid rgba(242, 169, 63, 0.35);
+}
+
+.alignment__tag--agree {
+  color: var(--muted-strong);
+  background: rgba(140, 156, 185, 0.1);
+  border: 1px solid rgba(140, 156, 185, 0.25);
+}
+
+.alignment__parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alignment__part {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid rgba(126, 143, 168, 0.14);
+  border-radius: 14px;
+}
+
+.alignment__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.alignment__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.alignment__reading {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.alignment__detail {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) {
+  .alignment__parts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Two-part bar (buys | sells, expect rise | expect fall). */
+.split-bar {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.split-bar__track {
+  position: relative;
+  display: flex;
+  gap: 2px; /* surface gap between the two parts */
+  height: 8px;
+}
+
+.split-bar__slot {
+  height: 100%;
+  overflow: hidden;
+}
+
+.split-bar__slot--left {
+  border-radius: 999px 0 0 999px;
+}
+
+.split-bar__slot--right {
+  border-radius: 0 999px 999px 0;
+}
+
+.split-bar__slot .tooltip-trigger {
+  height: 100%;
+}
+
+.split-bar__part {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.split-bar__pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+}
+
+.split-bar__usual {
+  display: block;
+  width: 2px;
+  height: 18px;
+  border-radius: 2px;
+  background: rgba(241, 245, 251, 0.75);
+  box-shadow: 0 0 0 2px #0e1626;
+}
+
+.split-bar__legend {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+
+.split-bar__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.split-bar__legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* How busy trading is: neutral track, tick at the usual amount. */
+.activity-meter {
+  display: grid;
+  gap: 8px;
+  padding-top: 24px;
+}
+
+.activity-meter__track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(126, 143, 168, 0.16), rgba(126, 143, 168, 0.42));
+}
+
+.activity-meter__usual {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  background: rgba(241, 245, 251, 0.55);
+}
+
+/* Sections 1-6 in rows: 1|2, 3|4, then 5 and 6 at full width. */
+.detail-story {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.detail-section--wide {
+  grid-column: 1 / -1;
+}
+
+.detail-section--wide .scenario-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.detail-section--wide .watch-items {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+@media (max-width: 1180px) {
+  .pulse,
+  .detail-story {
+    grid-template-columns: 1fr;
+  }
+
+  .pulse__card {
+    padding: 18px 0 0;
+  }
+
+  .pulse__card:first-child {
+    padding-top: 0;
+  }
+
+  .pulse__card + .pulse__card {
+    margin-top: 18px;
+    border-left: 0;
+    border-top: 1px solid rgba(126, 143, 168, 0.14);
+  }
+
+  .detail-section--wide .scenario-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Structured mood sections (4-6) and the "what changed" line ---- */
+
+/* Under "Current situation": the change since the previous summary. */
+.what-changed {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--asset-accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--asset-accent) 8%, transparent);
+}
+
+.what-changed b {
+  color: var(--asset-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.detail-section .what-changed p {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* Risks / opportunities, each with a New / Ongoing chip. */
+.tagged-list {
+  list-style: none;
+  padding-left: 0;
+  gap: 12px;
+}
+
+.tagged-list li {
+  display: grid;
+  gap: 4px;
+}
+
+.tagged-list li p {
+  line-height: 1.6;
+}
+
+.status-chip {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.status-chip--new {
+  color: var(--asset-accent-strong);
+  background: color-mix(in srgb, var(--asset-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--asset-accent) 40%, transparent);
+}
+
+.status-chip--ongoing {
+  color: var(--muted);
+  background: rgba(126, 143, 168, 0.08);
+  border: 1px solid rgba(126, 143, 168, 0.2);
+}
+
+/* Scenarios: what is most likely, and what would have to happen for the
+   better / worse case. */
+.scenario {
+  display: grid;
+  gap: 6px;
+}
+
+.scenario--better {
+  border-left: 3px solid color-mix(in srgb, var(--positive) 60%, transparent);
+}
+
+.scenario--worse {
+  border-left: 3px solid color-mix(in srgb, var(--negative) 60%, transparent);
+}
+
+.scenario-grid .scenario__trigger {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.case-split {
+  display: flex;
+}
+
+/* What to watch: the item, its date when known, and what would count as a
+   good or a bad sign. */
+.watch-items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-item {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(126, 143, 168, 0.12);
+  background: linear-gradient(180deg, rgba(17, 26, 44, 0.95), rgba(11, 18, 31, 0.9));
+}
+
+.watch-item__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-section .watch-item__title {
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.watch-item__when {
+  flex: none;
+  color: var(--asset-accent-strong);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.detail-section .watch-item__sign {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.watch-item__sign b {
+  font-weight: 700;
+}
+
+.watch-item__sign--good b {
+  color: var(--positive);
+}
+
+.watch-item__sign--bad b {
+  color: var(--negative);
+}
+
+/* ---- Fear & Greed: small diverging scale + compact history table ---- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fg {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 2px;
+}
+
+.fg-meter {
+  display: grid;
+  gap: 8px;
+  padding-top: 24px; /* room for the value above the marker */
+}
+
+.fg-meter__track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f23645 0%, #5b6477 50%, #089981 100%);
+}
+
+.fg-meter__pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+}
+
+.fg-meter__pin--now {
+  z-index: 1;
+}
+
+/* Today: a dot with a ring in the panel colour, value printed above. */
+.fg-meter__marker {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #0e1626, 0 0 14px rgba(0, 0, 0, 0.5);
+}
+
+.fg-meter__marker b {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A week ago: a faint tick, for direction at a glance. */
+.fg-meter__ghost {
+  display: block;
+  width: 2px;
+  height: 16px;
+  border-radius: 2px;
+  background: rgba(241, 245, 251, 0.55);
+}
+
+.fg-meter__scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.fg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.fg-table th,
+.fg-table td {
+  padding: 5px 0;
+  border-top: 1px solid rgba(126, 143, 168, 0.1);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+.fg-table tr:first-child th,
+.fg-table tr:first-child td {
+  border-top: 0;
+}
+
+.fg-table th {
+  color: var(--muted);
+}
+
+.fg-table th small {
+  margin-left: 6px;
+  color: var(--muted);
+  opacity: 0.75;
+  font-size: 11px;
+}
+
+.fg-table tr:first-child th,
+.fg-table tr:first-child td {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.fg-table__value {
+  width: 56px;
+  color: var(--muted-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-table__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.fg-table__label {
+  width: 110px;
+  color: var(--muted-strong);
+}
+
+/* Paired sections share a row height; keep each one's content at the top
+   instead of spreading it out to fill the taller neighbour. */
+.detail-story > .detail-section {
+  align-content: start;
+}
+
+/* Numbers in the small tables never wrap ("31.6K BTC", "58 minutes"). */
+.fg-table__value,
+.fg-table__label {
+  width: 1%;
+  padding-left: 18px !important;
+  white-space: nowrap;
+}
+
+.scenario-grid article,
+.watch-item {
+  align-content: start;
+}
+
+/* "What kinds of news really move X" - under the AI track record. */
+.news-types__sentence {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.news-types__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.news-types__table th,
+.news-types__table td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid rgba(126, 143, 168, 0.12);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.news-types__table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.news-types__table tbody th {
+  width: 40%;
+  white-space: normal;
+}
+
+.news-types__table td {
+  color: var(--muted-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.news-types__table tr.is-thin td,
+.news-types__table tr.is-thin .news-types__kind {
+  color: var(--muted);
+}
+
+.news-types__kind {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.news-types__kind:hover {
+  color: var(--asset-accent-strong);
+  text-decoration: underline;
+}
+
+.news-types__flag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  color: var(--risk);
+  background: rgba(242, 169, 63, 0.12);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.news-types__flag--less {
+  color: var(--muted-strong);
+  background: rgba(140, 156, 185, 0.12);
+}
+
+.news-types__share {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.news-types__bar {
+  display: inline-block;
+  width: 90px;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(140, 156, 185, 0.14);
+  overflow: hidden;
+}
+
+.news-types__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--asset-accent);
+}
+
+.news-types__thin {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Ongoing stories | Nvidia's neighbours - between the evidence strip and
+   the numbered sections. One column for BTC, two for NVDA. */
+.stories-panel {
+  display: grid;
+  gap: 28px;
+}
+
+.stories-panel--two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.stories-panel__block {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.stories-panel--two .stories-panel__block--side {
+  padding-left: 28px;
+  border-left: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.stories__list {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stories__item {
+  display: grid;
+  gap: 6px;
+}
+
+.stories__item + .stories__item {
+  padding-top: 16px;
+  border-top: 1px solid rgba(126, 143, 168, 0.12);
+}
+
+.stories__title {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stories__status {
+  margin-left: 10px;
+  padding: 1px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  vertical-align: 1px;
+  color: var(--muted-strong);
+  background: rgba(140, 156, 185, 0.12);
+}
+
+.stories__status--hot {
+  color: var(--risk);
+  background: rgba(242, 169, 63, 0.12);
+}
+
+.stories__status--new {
+  color: var(--macro);
+  background: rgba(105, 167, 255, 0.12);
+}
+
+.stories__meta {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stories__moments {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.stories__moments li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  color: var(--muted-strong);
+}
+
+.stories__moments span {
+  color: var(--muted);
+}
+
+.stories__moments a,
+.neighbours__recent a {
+  color: var(--muted-strong);
+  text-decoration: none;
+}
+
+.stories__moments a:hover,
+.neighbours__recent a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.neighbours__recent {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.neighbours__recent li {
+  display: grid;
+  gap: 2px;
+}
+
+.neighbours__company {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.neighbours__company small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.neighbours__move {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1180px) {
+  .stories-panel--two {
+    grid-template-columns: 1fr;
+  }
+
+  .stories-panel--two .stories-panel__block--side {
+    padding-left: 0;
+    padding-top: 22px;
+    border-left: 0;
+    border-top: 1px solid rgba(126, 143, 168, 0.14);
+  }
+}
+
+/* Coming up, inside each asset card (AssetEvents.jsx) */
+.asset-events {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(126, 143, 168, 0.14);
+}
+
+.asset-events__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.asset-events__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.asset-events__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.asset-events__row:hover .asset-events__title,
+.asset-events__item.is-open .asset-events__title {
+  color: var(--text);
+}
+
+.asset-events__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.asset-events__timer {
+  flex: none;
+  margin-top: 1px;
+  white-space: nowrap;
+  padding: 1px 9px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #0284c7, #0c4a6e);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.45);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.asset-events__timer.is-estimated {
+  background: rgba(140, 156, 185, 0.12);
+  color: var(--muted);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.asset-events__details {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 10px;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.asset-events__details p {
+  margin: 0;
+}
+
+.asset-events__when {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.asset-events__source {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.asset-events__source a {
+  color: inherit;
+}
+
+/* Has this happened before? (SimilarNews.jsx) */
+.impact-card__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.similar-news {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(126, 143, 168, 0.12);
+}
+
+.similar-news__sentence {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.similar-news__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similar-news__list li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: baseline;
+  font-size: 13px;
+}
+
+.similar-news__date {
+  color: var(--muted);
+}
+
+.similar-news__title a {
+  color: var(--muted-strong);
+}
+
+.similar-news__story {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(105, 167, 255, 0.12);
+  color: var(--macro);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.similar-news__move {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .similar-news__list li {
+    grid-template-columns: 1fr;
+  }
+
+  .similar-news__move {
+    white-space: normal;
+  }
+}
+
+/* Glossary terms (Explain.jsx): quietly underlined, explained on hover.
+   Several sections style every <span> inside them as a label (e.g.
+   ".ai-footer span": uppercase, coloured, with a dot). A glossary term must
+   look exactly like the text around it, so it resets all of that. */
+.tooltip-trigger:has(> .glossary-term),
+.tooltip-trigger:has(> .glossary-term) > .glossary-term {
+  all: unset !important;
+  display: inline !important;
+}
+
+.tooltip-trigger:has(> .glossary-term)::before,
+.tooltip-trigger:has(> .glossary-term)::after,
+.glossary-term::before,
+.glossary-term::after {
+  content: none !important;
+  display: none !important;
+}
+
+.tooltip-trigger:has(> .glossary-term) > .glossary-term {
+  text-decoration: underline dotted rgba(141, 160, 188, 0.75) !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 3px !important;
+  cursor: help !important;
+}
+
+.tooltip-trigger:has(> .glossary-term) > .glossary-term:hover {
+  text-decoration-color: currentColor !important;
+}
+
+.glossary-bubble__term {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* ---- Freshness: price time + AI summary age (2026-12-10) ----
+   Quiet while fresh; amber (--risk) once prices stop updating or the AI text
+   is old / the price has moved a lot since it was written. */
+.price-asof {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.price-asof--old {
+  color: var(--risk);
+  font-weight: 600;
+}
+.ai-freshness {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ai-freshness__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-freshness__label i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.ai-freshness--old {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 169, 63, 0.35);
+  background: rgba(242, 169, 63, 0.08);
+}
+.ai-freshness--old .ai-freshness__label {
+  color: var(--risk);
+  font-weight: 600;
+}
+.ai-freshness--old .ai-freshness__label i {
+  background: var(--risk);
+}
+.ai-freshness__warning {
+  color: var(--muted-strong);
+}
+.ai-freshness--banner {
+  margin: 0 0 14px;
 }

@@ -1,9 +1,11 @@
 import React, { useState } from "react";
+import Explain from "./Explain";
 import {
   benchmarkDescription,
   categoryDescription,
   formatPercent,
   headlineTakeaway,
+  measurementNote,
   outcomeDescription,
   outcomeMeta,
   sentimentDescription,
@@ -14,6 +16,7 @@ import ImpactStep from "./ImpactStep";
 import Tooltip from "./Tooltip";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
 import { handleSpotlightMove } from "../utils/spotlight";
+import { changeClass } from "../utils/changeDirection";
 
 // These signals are the exact same Market_Signals rows (and the exact same
 // analyst write-up) as the full news history below - they're just ranked
@@ -49,7 +52,7 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
           <p className="weekly-highlights__title">
             {item.sourceUrl ? (
               <a href={item.sourceUrl} target="_blank" rel="noreferrer">
-                {item.title}
+                <Explain text={item.title} />
               </a>
             ) : (
               item.title
@@ -68,7 +71,7 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
               </Tooltip>
               {headlineChange !== null && headlineChange !== undefined ? (
                 <span className="impact-card__headline-change">
-                  <strong className={headlineChange >= 0 ? "positive" : "negative"}>
+                  <strong className={changeClass(headlineChange)}>
                     {formatPercent(headlineChange)}
                   </strong>
                   {item.benchmarkSymbol ? (
@@ -87,19 +90,23 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
             {item.sourceName} · {item.importance} impact
           </p>
           {item.summary && item.summary !== item.title ? (
-            <p className="impact-card__summary">{item.summary}</p>
+            <p className="impact-card__summary"><Explain text={item.summary} /></p>
           ) : null}
         </div>
       </div>
 
       {stillWaitingOnOpen ? (
         <p className="impact-card__market-note">
-          NVDA only trades 9:30am–4pm ET. This broke while the market was closed, so its clock
-          starts at the next open ({item.measuredFromDisplay}), not at {item.displayTime.toLowerCase()}{" "}
-          — that's why the steps below are still pending.
+          NVDA doesn't trade overnight or at weekends. This broke while nothing was trading, so its
+          clock starts at the next session ({item.measuredFromDisplay}), not at{" "}
+          {item.displayTime.toLowerCase()} — that's why the steps below are still pending.
         </p>
       ) : takeaway ? (
-        <p className={`impact-card__takeaway impact-card__takeaway--${outcome.tone}`}>{takeaway}</p>
+        <p className={`impact-card__takeaway impact-card__takeaway--${outcome.tone}`}><Explain text={takeaway} /></p>
+      ) : null}
+
+      {!stillWaitingOnOpen && measurementNote(item) ? (
+        <p className="impact-card__market-note">{measurementNote(item)}</p>
       ) : null}
 
       <div className="impact-steps weekly-highlights__steps">
@@ -140,20 +147,20 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
         <div className="impact-card__details">
           <div>
             <span>Analyst take</span>
-            <p>{item.analystSummary || "No analyst commentary available."}</p>
+            <p><Explain text={item.analystSummary || "No analyst commentary available."} /></p>
           </div>
           <div>
             <span>Why it matters</span>
-            <p>{item.marketNarrative || "No additional context available."}</p>
+            <p><Explain text={item.marketNarrative || "No additional context available."} /></p>
           </div>
           <div className="detail-split">
             <div>
               <span>Short-term view</span>
-              <p>{item.shortTermView || "Not available."}</p>
+              <p><Explain text={item.shortTermView || "Not available."} /></p>
             </div>
             <div>
               <span>Long-term view</span>
-              <p>{item.longTermView || "Not available."}</p>
+              <p><Explain text={item.longTermView || "Not available."} /></p>
             </div>
           </div>
           {item.benchmarkSymbol ? (

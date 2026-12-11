@@ -15,8 +15,408 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307111f'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%237c5cff' stroke-width='2'/%3E%3Cpath d='M7 18h4l3-8 5 12 4-9 2 5h3' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <title>Market Move Intelligence</title>
+    <!--
+      The boot screen lives here, inline, rather than in React: it has to be
+      on screen the instant the HTML arrives - before the JS bundle has even
+      downloaded - otherwise the first thing a visitor sees is a blank page.
+      React dismisses it (src/utils/bootScreen.js) once the overview data is in.
+
+      Mood: nothing spins. Fields of light in the site's own palette (violet,
+      sky blue, deep cyan) swell and fade in turn behind the logo on
+      different rhythms, so the screen breathes organically rather than
+      looping. Soft rays and slow-rising motes give it depth. When the data
+      is ready the light blooms once - an exhale - and the site comes through.
+      Only opacity / transform are animated, so it stays smooth anywhere.
+    -->
+    <style>
+      html, body { margin: 0; background: #040916; }
+
+      .boot {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: #03070f;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #f1f5fb;
+        transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s, visibility 0s linear 1.15s;
+      }
+      .boot.is-leaving { opacity: 0; visibility: hidden; }
+
+      /* ---- Breathing light ---- */
+      .boot__breath {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        /* First breath: the whole light rig opens out of the dark. */
+        animation: boot-open 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+        transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 1.1s ease;
+      }
+      /* Exhale: on the way out the light blooms brighter and wider. */
+      .boot.is-leaving .boot__breath { transform: scale(1.35); filter: brightness(1.7); }
+
+      .boot__breath span {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        border-radius: 50%;
+        opacity: 0;
+        will-change: opacity, transform;
+      }
+      /* Violet - the site's brand colour - from the left. */
+      .boot__breath .violet {
+        width: 95vmax;
+        height: 95vmax;
+        margin: -50vmax 0 0 -72vmax;
+        background: radial-gradient(circle, rgba(124, 92, 255, 0.46) 0%, rgba(124, 92, 255, 0.17) 32%, transparent 62%);
+        animation: boot-breathe 5.6s ease-in-out 0.3s infinite;
+      }
+      /* Sky blue - the site's macro colour - from the right, half a breath
+         later, so the two take turns. */
+      .boot__breath .blue {
+        width: 95vmax;
+        height: 95vmax;
+        margin: -45vmax 0 0 -23vmax;
+        background: radial-gradient(circle, rgba(88, 150, 255, 0.40) 0%, rgba(88, 150, 255, 0.14) 32%, transparent 62%);
+        animation: boot-breathe 5.6s ease-in-out 3.1s infinite;
+      }
+      /* Deep cyan rising from below on its own, slower rhythm - the two
+         periods never line up exactly, so the light never visibly loops. */
+      .boot__breath .cyan {
+        width: 110vmax;
+        height: 70vmax;
+        margin: -5vmax 0 0 -55vmax;
+        background: radial-gradient(ellipse, rgba(46, 170, 230, 0.26) 0%, rgba(46, 170, 230, 0.08) 35%, transparent 62%);
+        animation: boot-breathe-soft 7.4s ease-in-out 1.4s infinite;
+      }
+      /* Indigo floor so the screen never drops to flat black between breaths. */
+      .boot__breath .floor {
+        width: 130vmax;
+        height: 80vmax;
+        margin: -40vmax 0 0 -65vmax;
+        background: radial-gradient(ellipse, rgba(70, 60, 170, 0.24), transparent 60%);
+        opacity: 1;
+      }
+
+      /* Soft rays fanning out from behind the logo, breathing with it. */
+      .boot__rays {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 140vmax;
+        height: 140vmax;
+        margin: -70vmax 0 0 -70vmax;
+        pointer-events: none;
+        background: repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(160, 150, 255, 0.10) 0deg 3deg,
+          transparent 3deg 14deg,
+          rgba(120, 170, 255, 0.07) 14deg 16deg,
+          transparent 16deg 26deg
+        );
+        -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.5) 12%, transparent 38%);
+        mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.5) 12%, transparent 38%);
+        opacity: 0;
+        animation: boot-rays 5.6s ease-in-out 0.9s infinite;
+      }
+
+      /* Slow-rising motes of light - generated by the script below. */
+      .boot__motes { position: absolute; inset: 0; pointer-events: none; }
+      .boot__motes i {
+        position: absolute;
+        bottom: -10px;
+        width: var(--s);
+        height: var(--s);
+        border-radius: 50%;
+        background: var(--c);
+        box-shadow: 0 0 6px var(--c);
+        opacity: 0;
+        animation: boot-mote var(--d) linear var(--delay) infinite;
+      }
+
+      /* Edge vignette: keeps the eye in the middle, gives a cinematic frame. */
+      .boot__vignette {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(2, 4, 10, 0.75) 100%);
+      }
+
+      .boot__inner {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        gap: 26px;
+        padding: 0 16px;
+        text-align: center;
+        transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .boot.is-leaving .boot__inner { transform: translateY(-12px); }
+
+      /* ---- The mark ---- */
+      .boot__mark {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        opacity: 0;
+        animation: boot-mark-in 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+        transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .boot.is-leaving .boot__mark { transform: scale(1.2); }
+
+      .boot__glow {
+        position: absolute;
+        inset: -50px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(141, 120, 255, 0.6) 0%, rgba(105, 167, 255, 0.24) 38%, transparent 68%);
+        opacity: 0;
+        animation: boot-glow 2.8s ease-in-out 0.6s infinite;
+      }
+      .boot__core {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #121a33, #060b18 70%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.06),
+          inset 0 0 18px rgba(124, 92, 255, 0.25),
+          0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+      .boot__mark svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .boot__ring {
+        fill: none;
+        stroke: url(#boot-ring-gradient);
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-dasharray: 95;
+        stroke-dashoffset: 95;
+        transform-origin: 16px 16px;
+        transform: rotate(-90deg);
+        animation: boot-draw 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards;
+      }
+      /* A blurred copy of the ring underneath, glowing in time with the breath. */
+      .boot__ring-glow {
+        fill: none;
+        stroke: #8f7bff;
+        stroke-width: 3;
+        filter: blur(2.5px);
+        opacity: 0;
+        animation: boot-ring-glow 2.8s ease-in-out 1.5s infinite;
+      }
+      .boot__pulse {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.92);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 60;
+        stroke-dashoffset: 60;
+        animation: boot-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.8s forwards;
+      }
+
+      /* ---- Text and progress ---- */
+      .boot__title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        opacity: 0;
+        animation: boot-title-in 1.4s cubic-bezier(0.16, 1, 0.3, 1) 1s forwards;
+      }
+      .boot__status {
+        height: 18px;
+        margin: -14px 0 0;
+        font-size: 13px;
+        color: #8da0bc;
+        opacity: 0;
+        animation: boot-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1.3s forwards;
+      }
+      .boot__status span { display: inline-block; transition: opacity 0.35s ease, transform 0.35s ease; }
+      .boot__status span.is-swapping { opacity: 0; transform: translateY(-6px); }
+
+      .boot__bar {
+        position: relative;
+        width: 240px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(122, 140, 166, 0.14);
+        opacity: 0;
+        animation: boot-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1.4s forwards;
+      }
+      .boot__bar-fill {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #7c5cff, #69a7ff);
+        box-shadow: 0 0 12px rgba(124, 92, 255, 0.6);
+        /* Creeps towards 88% and slows down as it goes - it never claims to
+           be done until the data really is (then .is-done takes it to 100%). */
+        animation: boot-progress 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.6s forwards;
+      }
+      .boot__bar-fill::after {
+        content: "";
+        position: absolute;
+        right: -3px;
+        top: 50%;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        transform: translateY(-50%);
+        background: #e8f0ff;
+        box-shadow: 0 0 10px 3px rgba(124, 140, 255, 0.65);
+      }
+      .boot.is-done .boot__bar-fill {
+        animation: none;
+        width: 100%;
+        transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes boot-open {
+        from { opacity: 0; transform: scale(0.6); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes boot-draw { to { stroke-dashoffset: 0; } }
+      @keyframes boot-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes boot-mark-in {
+        from { opacity: 0; transform: scale(0.82); filter: blur(6px); }
+        to { opacity: 1; transform: scale(1); filter: blur(0); }
+      }
+      @keyframes boot-title-in {
+        from { opacity: 0; letter-spacing: 0.22em; filter: blur(4px); }
+        to { opacity: 1; letter-spacing: -0.01em; filter: blur(0); }
+      }
+      /* Slow in, hold, slow out, rest - the rhythm of a calm breath. */
+      @keyframes boot-breathe {
+        0% { opacity: 0.12; transform: scale(0.88); }
+        45% { opacity: 1; transform: scale(1.06); }
+        60% { opacity: 0.95; transform: scale(1.04); }
+        100% { opacity: 0.12; transform: scale(0.88); }
+      }
+      @keyframes boot-breathe-soft {
+        0%, 100% { opacity: 0.2; transform: scale(0.94); }
+        50% { opacity: 1; transform: scale(1.05); }
+      }
+      @keyframes boot-rays {
+        0%, 100% { opacity: 0.25; transform: scale(0.94); }
+        50% { opacity: 1; transform: scale(1.04); }
+      }
+      @keyframes boot-glow {
+        0%, 100% { opacity: 0.35; transform: scale(0.9); }
+        50% { opacity: 1; transform: scale(1.1); }
+      }
+      @keyframes boot-ring-glow {
+        0%, 100% { opacity: 0.15; }
+        50% { opacity: 0.9; }
+      }
+      @keyframes boot-mote {
+        0% { opacity: 0; transform: translate(0, 0); }
+        15% { opacity: var(--o); }
+        85% { opacity: var(--o); }
+        100% { opacity: 0; transform: translate(var(--x), -105vh); }
+      }
+      @keyframes boot-progress { from { width: 0; } to { width: 88%; } }
+
+      @media (max-width: 480px) {
+        .boot__bar { width: 200px; }
+        .boot__title { font-size: 19px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .boot *, .boot *::before, .boot *::after, .boot__breath { animation: none !important; }
+        .boot__ring, .boot__pulse { stroke-dashoffset: 0; }
+        .boot__breath span, .boot__rays, .boot__glow, .boot__mark,
+        .boot__title, .boot__status, .boot__bar { opacity: 0.85; }
+        .boot__motes { display: none; }
+        .boot__bar-fill { width: 60%; }
+      }
+    </style>
   </head>
   <body>
+    <div class="boot" id="boot" role="status" aria-live="polite">
+      <div class="boot__breath" aria-hidden="true">
+        <span class="floor"></span>
+        <span class="cyan"></span>
+        <span class="violet"></span>
+        <span class="blue"></span>
+        <div class="boot__rays"></div>
+      </div>
+      <div class="boot__motes" id="boot-motes" aria-hidden="true"></div>
+      <div class="boot__vignette" aria-hidden="true"></div>
+
+      <div class="boot__inner">
+        <div class="boot__mark" aria-hidden="true">
+          <span class="boot__glow"></span>
+          <span class="boot__core"></span>
+          <svg viewBox="0 0 32 32">
+            <defs>
+              <linearGradient id="boot-ring-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#9d84ff" />
+                <stop offset="1" stop-color="#5f8dff" />
+              </linearGradient>
+            </defs>
+            <circle class="boot__ring-glow" cx="16" cy="16" r="15" />
+            <circle class="boot__ring" cx="16" cy="16" r="15" />
+            <path class="boot__pulse" d="M4 18h4l3-8 5 12 4-9 2 5h6" />
+          </svg>
+        </div>
+        <p class="boot__title">Market Move Intelligence</p>
+        <p class="boot__status"><span id="boot-status">Connecting to market data</span></p>
+        <div class="boot__bar" aria-hidden="true"><div class="boot__bar-fill"></div></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        window.__bootStartedAt = Date.now();
+
+        // Rising motes: a few dozen tiny points of light in the site's colours,
+        // each with its own size, speed, drift and start time.
+        var motes = document.getElementById("boot-motes");
+        var colours = ["#a693ff", "#7fb2ff", "#7fd6ff", "#c9beff"];
+        var count = window.innerWidth < 600 ? 16 : 30;
+        for (var m = 0; m < count; m++) {
+          var dot = document.createElement("i");
+          var size = 1 + Math.random() * 2.2;
+          dot.style.left = (Math.random() * 100).toFixed(2) + "%";
+          dot.style.setProperty("--s", size.toFixed(2) + "px");
+          dot.style.setProperty("--c", colours[m % colours.length]);
+          dot.style.setProperty("--o", (0.25 + Math.random() * 0.5).toFixed(2));
+          dot.style.setProperty("--d", (9 + Math.random() * 9).toFixed(1) + "s");
+          dot.style.setProperty("--delay", (-Math.random() * 14).toFixed(1) + "s");
+          dot.style.setProperty("--x", ((Math.random() - 0.5) * 120).toFixed(0) + "px");
+          motes.appendChild(dot);
+        }
+
+        var steps = [
+          "Connecting to market data",
+          "Reading the latest headlines",
+          "Checking how price reacted",
+          "Putting the story together"
+        ];
+        var i = 0;
+        var label = document.getElementById("boot-status");
+        window.__bootTimer = setInterval(function () {
+          if (i >= steps.length - 1) return;
+          i += 1;
+          label.classList.add("is-swapping");
+          setTimeout(function () {
+            label.textContent = steps[i];
+            label.classList.remove("is-swapping");
+          }, 350);
+        }, 1100);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,4 +1,5 @@
 import React from "react";
+import Explain from "./Explain";
 import Tooltip from "./Tooltip";
 import { macroTakeaway } from "../utils/impactFormat";
 
@@ -15,7 +16,7 @@ export default function MacroTakeaway({ asset, macroRows }) {
 
   return (
     <Tooltip text={result.receipts} block>
-      <p className="macro-takeaway">{result.sentence}</p>
+      <p className="macro-takeaway"><Explain text={result.sentence} /></p>
     </Tooltip>
   );
 }

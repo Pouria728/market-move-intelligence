@@ -1,3 +1,5 @@
+import { changeDirection } from "./changeDirection";
+
 export function sentimentTone(sentiment) {
   const tones = {
     Bullish: "bullish",
@@ -114,6 +116,69 @@ export function sentimentDescription(sentiment) {
 // connect those dots themselves. Mirrors macroTakeaway below: a plain verb
 // for the move's size/direction instead of a bare percentage.
 export function headlineTakeaway(item, assetName) {
+  const priceRead = priceTakeaway(item, assetName);
+  if (!priceRead || item.outcome === "Too Early" || item.outcome === "No Price Data") {
+    return priceRead;
+  }
+
+  const note = volumeNote(item);
+  return note ? `${priceRead} ${note}` : priceRead;
+}
+
+// How much trading the hour after a headline drew, versus a normal hour at
+// that time of day. Worded as "in the hour after", never "because of" - other
+// headlines in the same hour share the same reading. Says nothing when
+// activity was ordinary, so the sentence only appears when it adds something.
+function volumeNote(item) {
+  const level = item.volumeLevel;
+  const priceMoved = item.outcome === "Confirmed" || item.outcome === "Against Call";
+
+  if (level === "Very High" || level === "High") {
+    const amount = level === "Very High" ? "far heavier" : "noticeably heavier";
+    return priceMoved
+      ? `Trading in the hour after this headline was ${amount} than usual, so the reaction was immediate and broad, not a thin move.`
+      : `Trading in the hour after this headline was ${amount} than usual all the same - people were reacting, they just didn't agree on a direction.`;
+  }
+
+  if (level === "Low") {
+    return priceMoved
+      ? "Trading in the hour after this headline was lighter than usual, though - the immediate reaction to this story was muted, so the later move may have had other causes."
+      : "Trading in the hour after this headline was also quieter than usual - it drew little attention.";
+  }
+
+  return null;
+}
+
+const BENCHMARK_PEERS = {
+  SOX: "the wider chip sector",
+  SMH: "the wider chip sector",
+  "ETH+QQQ": "the wider crypto and tech market"
+};
+
+// The judged move is measured against a benchmark, so it can point the other
+// way from the price itself (price up 3% while the sector rose 5% is a
+// relative drop). Saying just "dropping" there contradicts the prices shown
+// on the same card - name both sides instead.
+function relativeMoveVerb(change, rawChange, benchmarkSymbol) {
+  const opposite =
+    benchmarkSymbol &&
+    rawChange !== null &&
+    rawChange !== undefined &&
+    Math.abs(rawChange) >= 0.4 &&
+    Math.abs(change) >= 0.4 &&
+    Math.sign(rawChange) !== Math.sign(change);
+
+  if (!opposite) {
+    return moveVerb(change);
+  }
+
+  const peers = BENCHMARK_PEERS[benchmarkSymbol] || "its benchmark";
+  return rawChange > 0
+    ? `rising in price but trailing ${peers}`
+    : `falling in price but holding up better than ${peers}`;
+}
+
+function priceTakeaway(item, assetName) {
   if (item.outcome === "Too Early") {
     return `Too early to tell - not enough time has passed since this headline for ${assetName}'s price reaction to be measured yet.`;
   }
@@ -130,12 +195,21 @@ export function headlineTakeaway(item, assetName) {
   }
 
   const windowPhrase = hasDailyRead ? "over the following day" : "in the hour afterward";
-  const verb = moveVerb(change);
+  const rawChange = hasDailyRead ? item.rawChange24hPercent : item.rawChange1hPercent;
+  const verb = relativeMoveVerb(change, rawChange, item.benchmarkSymbol);
 
   // Confirmed/Against Call only ever happen for a Bullish/Bearish call (see
   // backend _judge_move) - Neutral/Mixed sentiment always lands as
   // Inconclusive, since there was no directional call to confirm or miss.
   if (item.outcome === "Inconclusive") {
+    // Not "too small": the move can't be credited to this headline at all
+    // (the note under it says why), however big it was.
+    if (item.closedMarketMixed || item.laterNewsInHour) {
+      return `${assetName} ended up ${verb} ${windowPhrase}, but other important news landed on the same move, so this headline is left unscored.`;
+    }
+    if (verb !== moveVerb(change)) {
+      return `${assetName} ended up ${verb} ${windowPhrase} - measured against its peers, too small a difference to confirm or contradict anything.`;
+    }
     if (item.sentiment === "Bullish" || item.sentiment === "Bearish") {
       return `The AI called this ${item.sentiment.toLowerCase()}, but ${assetName} only ended up ${verb} ${windowPhrase} - too small a reaction to count as either a real confirmation or a miss; that's within this asset's normal day-to-day noise.`;
     }
@@ -144,11 +218,19 @@ export function headlineTakeaway(item, assetName) {
 
   const direction = item.sentiment === "Bullish" ? "rise" : "fall";
 
+  // When price and the benchmark-relative move disagree, "exactly what
+  // happened" would read as wrong next to the raw prices - say it's relative.
+  const isRelative = verb !== moveVerb(change);
+
   if (item.outcome === "Confirmed") {
-    return `The AI called a ${direction} here, and that's exactly what happened - ${assetName} ended up ${verb} ${windowPhrase}.`;
+    return isRelative
+      ? `The AI called a ${direction} here, and measured against its peers that's what happened - ${assetName} ended up ${verb} ${windowPhrase}.`
+      : `The AI called a ${direction} here, and that's exactly what happened - ${assetName} ended up ${verb} ${windowPhrase}.`;
   }
 
-  return `The AI called a ${direction} here, but it didn't hold up - ${assetName} ended up ${verb} ${windowPhrase} instead.`;
+  return isRelative
+    ? `The AI called a ${direction} here, but measured against its peers it didn't hold up - ${assetName} ended up ${verb} ${windowPhrase}.`
+    : `The AI called a ${direction} here, but it didn't hold up - ${assetName} ended up ${verb} ${windowPhrase} instead.`;
 }
 
 // What this specific headline's benchmark-adjusted percentage actually
@@ -349,7 +431,12 @@ export function formatPercent(value) {
     return "—";
   }
 
-  const sign = value > 0 ? "+" : "";
+  const direction = changeDirection(value);
+  if (direction === "flat") {
+    // No "+0.00%" or "-0.00%" - a change too small to show is just zero.
+    return "0.00%";
+  }
+  const sign = direction === "up" ? "+" : "";
   return `${sign}${value.toFixed(2)}%`;
 }
 
@@ -391,4 +478,28 @@ export function getCalibratedConfidence(confidencePercent, confidenceBreakdown) 
     decisiveCount: bucket.decisiveCount,
     isReliable: bucket.decisiveCount >= MIN_RELIABLE_SAMPLE
   };
+}
+
+// One plain sentence on HOW a headline was measured, when it wasn't the
+// ordinary way: pre-market / after-hours trading, a fully closed market, or
+// bigger opposite news landing inside its window.
+export function measurementNote(item) {
+  if (item.closedMarketMixed) {
+    return `This came out while the market was closed. Important news pointing both ways - good and bad - came out in the same stretch, and all of it hit the price together at the next opening (${item.measuredFromDisplay}), so no single headline's effect can be told apart. It isn't scored.`;
+  }
+  if (item.laterNewsInHour) {
+    return "Bigger news pointing the other way came out within the same hour, so this headline's own effect can't be separated from it.";
+  }
+  const notes = [];
+  if (item.measuredSession === "pre") {
+    notes.push("Measured in pre-market trading (before the 9:30am New York open), from the minute this came out. Fewer people trade then, so prices can swing more.");
+  } else if (item.measuredSession === "post") {
+    notes.push("Measured in after-hours trading (after the 4pm New York close), from the minute this came out. Fewer people trade then, so prices can swing more.");
+  } else if (item.measuredSession === "closed") {
+    notes.push(`Nothing trades overnight or at weekends, so this is measured from the next pre-market start (${item.measuredFromDisplay}).`);
+  }
+  if (item.laterNewsInDay) {
+    notes.push("Bigger news pointing the other way came out later that day, so this is judged on its first hour only.");
+  }
+  return notes.length ? notes.join(" ") : null;
 }

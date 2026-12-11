@@ -1,4 +1,5 @@
 import React from "react";
+import Explain from "./Explain";
 import {
   assetTypeDescription,
   confidenceNumberDescription,
@@ -12,6 +13,9 @@ import {
   sentimentTone,
   tagDescription
 } from "../utils/impactFormat";
+import AiFreshness from "./AiFreshness";
+import AssetEvents from "./AssetEvents";
+import PriceAsOf from "./PriceAsOf";
 import AssetIcon from "./AssetIcon";
 import ConfidenceCalibration from "./ConfidenceCalibration";
 import MacroTakeaway from "./MacroTakeaway";
@@ -21,8 +25,11 @@ import useCountUp from "../hooks/useCountUp";
 import useNewSinceLastVisit from "../hooks/useNewSinceLastVisit";
 import usePriceStats, { PRICE_RANGE_OPTIONS } from "../hooks/usePriceStats";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
+import { headlineHeat, hottest, moveHeat } from "../utils/heat";
 import { markVisited } from "../utils/lastVisit";
 import { handleSpotlightMove } from "../utils/spotlight";
+import { changeClass, changeDirection } from "../utils/changeDirection";
+import ChangeSymbol from "./ChangeSymbol";
 
 function rangeLabelFor(hours) {
   return PRICE_RANGE_OPTIONS.find((option) => option.hours === hours)?.label || "24H";
@@ -47,7 +54,7 @@ function computeRangePercent(current, min, max) {
   return Math.min(100, Math.max(0, ((current - min) / range) * 100));
 }
 
-export default function AssetCard({ asset, macroRows, onOpen }) {
+export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready = true }) {
   // Nobody reads cents on an $80,000 asset - only show them where they're
   // actually meaningful (NVDA).
   const priceDigits = asset.symbol === "BTC" ? 0 : 2;
@@ -55,8 +62,18 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
   const latestOutcome = latestImpact ? outcomeMeta(latestImpact.outcome) : null;
   const latestImpactTakeaway = latestImpact ? headlineTakeaway(latestImpact, asset.name) : null;
   const [revealRef, isVisible] = useRevealOnScroll();
-  const animatedPrice = useCountUp(asset.currentPrice);
-  const animatedConfidence = useCountUp(asset.confidence);
+  // How much light each part may give off - driven by real importance,
+  // freshness and move size, so the glow always points at what matters.
+  const newsHeat = headlineHeat(latestImpact);
+  const priceHeat = moveHeat(asset.change24h);
+  const cardHeat = hottest(newsHeat, priceHeat);
+  // Numbers only start moving once the card is really on screen (boot
+  // screen gone, scrolled into view), then arrive one after another:
+  // price first, the 24h change with it, the range bar, then confidence.
+  const isShown = ready && isVisible;
+  const animatedPrice = useCountUp(asset.currentPrice, { start: isShown, delay: 250, duration: 2600 });
+  const animatedChange = useCountUp(asset.change24h, { start: isShown, delay: 450, duration: 2000 });
+  const animatedConfidence = useCountUp(asset.confidence, { start: isShown, delay: 900, duration: 2200 });
   const newSinceLastVisit = useNewSinceLastVisit(asset.id, asset.recentImpacts);
   // Whether enough decided calls exist at this confidence level to trust the
   // number - an unverified confidence gets a visibly muted bar instead of
@@ -83,7 +100,7 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
   return (
     <article
       ref={revealRef}
-      className={`asset-card spotlight reveal asset-card--${asset.id}${isVisible ? " is-visible" : ""}`}
+      className={`asset-card spotlight reveal asset-card--${asset.id} card-heat--${cardHeat}${isShown ? " is-visible" : ""}`}
       onMouseMove={handleSpotlightMove}
       style={{
         "--asset-accent": asset.accent,
@@ -114,17 +131,23 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
                 <h2>{asset.name}</h2>
                 <span>{asset.symbol}</span>
               </div>
-              <div className="asset-card__price-line">
+              <div
+                className={`asset-card__price-line price-heat--${priceHeat} price-heat--${changeDirection(
+                  asset.change24h
+                )}`}
+              >
                 <strong>{formatCurrency(animatedPrice, priceDigits)}</strong>
-                <p className={`asset-change ${asset.change24h >= 0 ? "positive" : "negative"}`}>
-                  {asset.change24h >= 0 ? "▲" : "▼"} {Math.abs(asset.change24h).toFixed(2)}%{" "}
+                <p className={`asset-change ${changeClass(asset.change24h)}`}>
+                  <ChangeSymbol value={asset.change24h} />{" "}
+                  {changeDirection(asset.change24h) === "flat" ? "0.00" : Math.abs(animatedChange).toFixed(2)}%{" "}
                   <span>(24h)</span>
                 </p>
               </div>
+              <PriceAsOf time={asset.currentPriceTime} />
             </div>
           </div>
 
-          <div className="latest-impact-card">
+          <div className={`latest-impact-card heat heat--${newsHeat}`}>
             <div className="latest-impact-card__header">
               <span className="latest-impact-card__label">Latest important headline</span>
               <div className="latest-impact-card__header-right">
@@ -137,17 +160,20 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
                   </Tooltip>
                 ) : null}
                 {latestImpact ? (
-                  <span className="impact-card__time">{latestImpact.displayTime}</span>
+                  <span className="impact-card__time">
+                    {newsHeat !== "calm" ? <i className="ember" aria-hidden="true" /> : null}
+                    {latestImpact.displayTime}
+                  </span>
                 ) : null}
               </div>
             </div>
 
             {latestImpact ? (
               <>
-                <p className="latest-impact-card__title">{latestImpact.title}</p>
+                <p className="latest-impact-card__title"><Explain text={latestImpact.title} /></p>
                 {latestImpactTakeaway ? (
                   <p className={`impact-card__takeaway impact-card__takeaway--${latestOutcome.tone}`}>
-                    {latestImpactTakeaway}
+                    <Explain text={latestImpactTakeaway} />
                   </p>
                 ) : null}
                 <div className="latest-impact-card__footer">
@@ -162,7 +188,7 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
                     </span>
                   </Tooltip>
                   {latestImpact.change24hPercent !== null ? (
-                    <span className={latestImpact.change24hPercent >= 0 ? "positive" : "negative"}>
+                    <span className={changeClass(latestImpact.change24hPercent)}>
                       {formatPercent(latestImpact.change24hPercent)} (24h)
                     </span>
                   ) : null}
@@ -171,6 +197,11 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
             ) : (
               <p className="section-note">No news signals recorded for this asset yet.</p>
             )}
+            {latestImpact && onOpenNews ? (
+              <button type="button" className="all-headlines-link" onClick={() => onOpenNews(asset.id)}>
+                All headlines <span aria-hidden="true">→</span>
+              </button>
+            ) : null}
           </div>
 
           <div className="range-card">
@@ -199,18 +230,22 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
                 <span>{formatCurrency(rangeStats.maxPrice, priceDigits)}</span>
               </div>
               <div className="range-track">
-                <div className="range-track__fill" style={{ left: 0, width: `${rangePercent}%` }} />
-                <div className="range-track__marker" style={{ left: `${rangePercent}%` }} />
+                <div className="range-track__fill" style={{ left: 0, width: `${isShown ? rangePercent : 0}%` }} />
+                <div
+                  className={`range-track__marker${isShown ? " is-shown" : ""}`}
+                  style={{ left: `${isShown ? rangePercent : 0}%` }}
+                />
               </div>
             </div>
           </div>
         </section>
 
-        <section className="asset-card__column">
+        <section className="asset-card__column asset-card__column--now">
           <header>
             <p>What is happening now?</p>
           </header>
-          <p>{asset.currentSituation}</p>
+          <AiFreshness asset={asset} />
+          <p><Explain text={asset.currentSituation} /></p>
           <div className="confidence-meter">
             <div
               className={`confidence-meter__label${confidenceIsUnverified ? " confidence-meter__label--unverified" : ""}`}
@@ -242,11 +277,11 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
           </div>
         </section>
 
-        <section className="asset-card__column">
+        <section className="asset-card__column asset-card__column--why">
           <header>
             <p>Why is it moving?</p>
           </header>
-          <p>{asset.whyMoving}</p>
+          <p><Explain text={asset.whyMoving} /></p>
           <div className="tag-row">
             {asset.keyNewsTags.map((tag) => (
               <Tooltip key={tag.label} text={tagDescription(tag.label)}>
@@ -254,13 +289,14 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
               </Tooltip>
             ))}
           </div>
+          <AssetEvents symbol={asset.symbol} name={asset.name} />
         </section>
 
-        <section className="asset-card__column">
+        <section className="asset-card__column asset-card__column--context">
           <header>
             <p>Real-world context</p>
           </header>
-          <p>{asset.realWorldContext}</p>
+          <p><Explain text={asset.realWorldContext} /></p>
           <div className="tag-row">
             {asset.contextTags.map((tag) => (
               <Tooltip key={tag.label} text={tagDescription(tag.label)}>
@@ -286,7 +322,7 @@ export default function AssetCard({ asset, macroRows, onOpen }) {
 
       <footer className="ai-footer">
         <span>AI Insight</span>
-        <p>{asset.aiInsight}</p>
+        <p><Explain text={asset.aiInsight} /></p>
       </footer>
     </article>
   );
