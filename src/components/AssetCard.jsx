@@ -15,6 +15,7 @@ import {
 import AiFreshness from "./AiFreshness";
 import DataSays from "./DataSays";
 import AssetEvents from "./AssetEvents";
+import Contradiction from "./Contradiction";
 import PriceAsOf from "./PriceAsOf";
 import AssetIcon from "./AssetIcon";
 import ConfidenceCalibration from "./ConfidenceCalibration";
@@ -132,7 +133,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
                   <span>(24h)</span>
                 </p>
               </div>
-              <PriceAsOf time={asset.currentPriceTime} />
+              <PriceAsOf time={asset.currentPriceTime} market={asset.market} />
             </div>
           </div>
 
@@ -278,6 +279,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
               </Tooltip>
             ))}
           </div>
+          <Contradiction symbol={asset.symbol} />
           <AssetEvents symbol={asset.symbol} name={asset.name} />
         </section>
 

@@ -176,6 +176,7 @@ function Alignment({ alignment }) {
           <span className={`alignment__tag alignment__tag--${alignment.kind}`}>{KIND_TAG[alignment.kind]}</span>
         ) : null}
         {alignment.sentence}
+        {alignment.why ? <span className="alignment__why"> {alignment.why}</span> : null}
       </p>
       <ul className="alignment__parts">
         {alignment.parts.map((part) => (

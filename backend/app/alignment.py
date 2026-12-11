@@ -124,7 +124,7 @@ def _money(symbol: str) -> Optional[dict]:
     when = "today so far" if flow.get("Window") == "session_so_far" else "last session"
     detail = f"price {change:+.1f}% {when}, trading {flow['Activity_Ratio']:.1f}x the usual amount"
     if flat:
-        return _part("Money", "flat", "Price barely moved", detail)
+        return {**_part("Money", "flat", "Price barely moved", detail), "When": when}
     quiet = flow.get("Activity_Level") in ("below", "much_below")
     if quiet:
         return _part("Money", None, "Price drifting on quiet trading", detail)
@@ -137,7 +137,9 @@ def _join(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def _sentence(symbol: str, news: Optional[dict], crowd: Optional[dict], money: Optional[dict]) -> tuple[str, str]:
+def _sentence(symbol: str, news: Optional[dict], crowd: Optional[dict], money: Optional[dict]) -> tuple[str, str, Optional[str]]:
+    """(kind, sentence, why) - `why` is one plain line on how such a
+    disagreement usually comes about, only for mismatches."""
     name = "Bitcoin" if symbol == "BTC" else "NVIDIA"
     buyers = "buyers have been stronger than usual" if symbol == "BTC" else f"{name}'s price is rising on real trading"
     sellers = "sellers have been stronger than usual" if symbol == "BTC" else f"{name}'s price is falling on real trading"
@@ -147,19 +149,38 @@ def _sentence(symbol: str, news: Optional[dict], crowd: Optional[dict], money: O
 
     # Disagreements first - they're the reason this line exists.
     if n == "bad" and m == "in":
-        return "mismatch", f"The news has mostly been bad, but {buyers}."
+        return "mismatch", f"The news has mostly been bad, but {buyers}.", (
+            "This is common: bad news that people already expected is often already in the price, "
+            "and some buyers treat a dip as a chance to buy cheaper.")
     if n == "good" and m == "out":
-        return "mismatch", f"The news has mostly been good, but {sellers}."
+        return "mismatch", f"The news has mostly been good, but {sellers}.", (
+            "This is common: good news that people already expected is often already in the price, "
+            "and some holders use it to sell at a better price.")
     if c == "fearful" and m == "in":
-        return "mismatch", f"People are fearful, yet {buyers}."
+        return "mismatch", f"People are fearful, yet {buyers}.", (
+            "The fear score looks back over days and weeks, so it is slow to catch a sudden bounce - "
+            "and when fear is this high, many nervous sellers have already sold."
+            if symbol == "BTC" else
+            "Social media posts react to the story of the day, while the price follows what "
+            "buyers and sellers actually do.")
     if c == "greedy" and m == "out":
-        return "mismatch", f"People are upbeat, yet {sellers}."
+        return "mismatch", f"People are upbeat, yet {sellers}.", (
+            "The mood score looks back over days and weeks, so it is slow to catch a sudden drop - "
+            "and when people are upbeat, some take their profits."
+            if symbol == "BTC" else
+            "Social media posts react to the story of the day, while the price follows what "
+            "buyers and sellers actually do.")
     if n == "bad" and c == "greedy":
-        return "mismatch", "The news has mostly been bad, yet people are more upbeat than usual."
+        return "mismatch", "The news has mostly been bad, yet people are more upbeat than usual.", (
+            "Many people look past one day's headlines and keep their longer-term view.")
     if n == "good" and c == "fearful":
-        return "mismatch", "The news has mostly been good, yet people are fearful."
+        return "mismatch", "The news has mostly been good, yet people are fearful.", (
+            "Mood takes time to turn: after a long fall, people stay cautious even when the news improves.")
     if n in ("bad", "good") and m == "flat":
-        return "mismatch", f"The news has mostly been {n}, but {name}'s price has barely moved."
+        when = (money or {}).get("When") or "in the last 24 hours"
+        return "mismatch", f"The news has mostly been {n}, but {name}'s price has barely moved {when}.", (
+            "Often the news was already expected, or it is about things that matter later rather than "
+            "today - so the price waits.")
 
     # Agreement: name only the sides that actually lean the same way.
     down = [label for label, hit in (("the news", n == "bad"), ("the mood", c == "fearful"), ("the money", m == "out")) if hit]
@@ -169,18 +190,19 @@ def _sentence(symbol: str, news: Optional[dict], crowd: Optional[dict], money: O
         if len(sides) >= 2 and not other:
             lead = "all lean" if len(sides) == 3 else "lean"
             text = f"{_join(sides)} {lead} the same way: {word}."
-            return "agree", text[0].upper() + text[1:]
-    return "unclear", "No clear disagreement between the news, the mood and the money right now."
+            return "agree", text[0].upper() + text[1:], None
+    return "unclear", "No clear disagreement between the news, the mood and the money right now.", None
 
 
 def build_alignment(symbol: str) -> dict:
     news, crowd, money = _news(symbol), _crowd(symbol), _money(symbol)
-    kind, sentence = _sentence(symbol, news, crowd, money)
+    kind, sentence, why = _sentence(symbol, news, crowd, money)
     parts = [p for p in (news, crowd, money) if p]
     return {
         "Asset_Symbol": symbol,
         "Available": len(parts) >= 2,
         "Kind": kind,
         "Sentence": sentence,
+        "Why": why,
         "Parts": parts,
     }
