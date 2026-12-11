@@ -15,6 +15,7 @@ import {
 import AiFreshness from "./AiFreshness";
 import DataSays from "./DataSays";
 import AssetEvents from "./AssetEvents";
+import JustHappened from "./JustHappened";
 import Contradiction from "./Contradiction";
 import PriceAsOf from "./PriceAsOf";
 import AssetIcon from "./AssetIcon";
@@ -280,6 +281,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
             ))}
           </div>
           <Contradiction symbol={asset.symbol} />
+          <JustHappened symbol={asset.symbol} name={asset.name} />
           <AssetEvents symbol={asset.symbol} name={asset.name} />
         </section>
 

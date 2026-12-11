@@ -4353,6 +4353,52 @@ body::before {
   color: inherit;
 }
 
+/* Just happened (JustHappened.jsx) - same rows as Coming up */
+.just-happened__when {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.just-happened__move {
+  flex: none;
+  margin-top: 1px;
+  white-space: nowrap;
+  padding: 1px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(140, 156, 185, 0.12);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.just-happened__move.is-up {
+  background: rgba(8, 153, 129, 0.16);
+  color: var(--positive);
+}
+
+.just-happened__move.is-down {
+  background: rgba(242, 54, 69, 0.14);
+  color: var(--negative);
+}
+
+.just-happened__move.is-flat {
+  color: var(--flat);
+}
+
+.just-happened__key {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.just-happened__meta {
+  color: var(--muted);
+}
+
+.asset-events__details a {
+  color: inherit;
+}
+
 /* Has this happened before? (SimilarNews.jsx) */
 .impact-card__toggles {
   display: flex;

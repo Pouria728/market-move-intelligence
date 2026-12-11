@@ -858,6 +858,27 @@ export async function getUpcomingEvents() {
   }));
 }
 
+// Just happened: scheduled events of the last two days, what came out and
+// how this asset reacted (backend just_happened.py).
+export async function getJustHappened(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/just-happened`);
+  return (payload?.events || []).map((e) => ({
+    kind: e.kind,
+    title: e.title,
+    time: e.time,
+    reactionStart: e.reactionStart || null,
+    delayedByClosedMarket: Boolean(e.delayedByClosedMarket),
+    firstHourPercent: toNullableNumber(e.firstHourPercent),
+    normalHourPercent: toNullableNumber(e.normalHourPercent),
+    compared: e.compared || null,
+    sincePercent: toNullableNumber(e.sincePercent),
+    sinceTime: e.sinceTime || null,
+    outcome: e.outcome || null,
+    source: e.source || "",
+    sourceUrl: e.sourceUrl || null
+  }));
+}
+
 // Has this happened before? Similar earlier headlines and what the price did
 // after each (backend similar.py).
 export async function getSimilarNews(symbol, signalId) {
