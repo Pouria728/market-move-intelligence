@@ -40,6 +40,27 @@ This isn't just a CRUD app wired to an LLM. A few things it does that most portf
 
 ![Asset detail page](docs/screenshot-detail.png)
 
+## Tests
+
+The measurement is the part that has to be right, so that is what the tests check. They run on every push in GitHub Actions and need no database: every SQL call is replaced with small hand-made data whose correct answer is known in advance.
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+**74 tests, in four groups:**
+
+| What is tested | Examples |
+|---|---|
+| **Market hours** ([`test_market_hours.py`](backend/tests/test_market_hours.py)) | Friday-evening NVIDIA news is measured from Monday's open, not Saturday · holidays and 13:00 early closes are skipped · "next day" means next *trading* day |
+| **Judging each headline** ([`test_judging_news.py`](backend/tests/test_judging_news.py)) | A move only counts if it clears 1.96× the asset's normal noise · the same 1% move is real for Bitcoin but noise for NVIDIA · Neutral/Mixed calls are never scored · a closed-market price is never used as the "before" price after the open |
+| **Grading the AI honestly** ([`test_track_record.py`](backend/tests/test_track_record.py)) | Headlines on the same price move count once (3 bullish headlines on one rally = 1 call, not 3) · rival news inside the measurement window makes a reading inconclusive · weekend batches with important news pointing both ways are not scored · confidence vs real accuracy (calibration error) |
+| **Freshness and spillover** ([`test_mood_and_spillover.py`](backend/tests/test_mood_and_spillover.py)) | How far price moved since the AI summary was written · failed or excluded AI rows never reach the track record · the Nvidia→Bitcoin significance bar ignores a single crash day |
+
+**Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
+
 ## What this is **not**
 
 - Not a charting tool - it deliberately doesn't replace TradingView, it reads alongside it.
@@ -104,13 +125,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — Playwright (manual end-to-end checks during development) · GitHub Actions (frontend build + backend dependency/compile check on every push)
+**Verification** — pytest (74 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **No automated test suite.** Verification during development was manual Playwright runs against a live local instance, not a committed test suite - CI currently checks that both halves build and compile cleanly, not that the logic is correct.
+- **Tests cover the measurement logic, not the whole app.** The 74 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

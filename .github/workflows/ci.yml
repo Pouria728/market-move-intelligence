@@ -20,7 +20,7 @@ jobs:
       - run: npm run build
 
   backend:
-    name: Backend sanity check
+    name: Backend compile + tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,5 +30,10 @@ jobs:
       # pyodbc needs the unixODBC headers to build on Linux - not present by
       # default on the runner image.
       - run: sudo apt-get update && sudo apt-get install -y unixodbc-dev
-      - run: pip install -r backend/requirements.txt
+      - run: pip install -r backend/requirements-dev.txt
       - run: python -m compileall backend/app
+      # Unit tests for the measurement logic - no database needed, every
+      # SQL call is replaced with hand-made data whose answer is known.
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest -v
