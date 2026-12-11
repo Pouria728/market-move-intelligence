@@ -96,3 +96,26 @@ def same_time_next_trading_day(local_dt: datetime.datetime) -> datetime.datetime
     _, close_at = _session(day)
     target = datetime.datetime.combine(day, ny.time(), NEW_YORK)
     return _to_local(min(target, close_at))
+
+
+def _ny_label(local_dt: datetime.datetime) -> str:
+    ny = _to_new_york(local_dt)
+    return ny.strftime("%a %I:%M %p").replace(" 0", " ")
+
+
+def market_status(local_now: datetime.datetime) -> dict:
+    """Whether the stock market is open right now, when it last closed and
+    when it opens next - so a price that stopped updating at the close reads
+    as "market closed", not as stale data."""
+    if is_open(local_now):
+        return {"Market_Open": True, "Last_Close_Local": None, "Next_Open_Local": None,
+                "Next_Open_Label": None, "Last_Close_Label": None}
+    last_close = previous_close(local_now)
+    opens = next_open(local_now)
+    return {
+        "Market_Open": False,
+        "Last_Close_Local": last_close.isoformat(),
+        "Next_Open_Local": opens.isoformat(),
+        "Last_Close_Label": _ny_label(last_close),
+        "Next_Open_Label": _ny_label(opens),
+    }

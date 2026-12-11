@@ -237,6 +237,16 @@ function buildBaseAsset(payload, symbolOverride) {
     ...visuals,
     currentPrice: toNumber(payload.Current_Price),
     currentPriceTime: payload.Current_Price_Time || null,
+    // Stock-market hours (NVIDIA only; null for Bitcoin, which never closes).
+    market:
+      payload.Market_Open === true || payload.Market_Open === false
+        ? {
+            open: payload.Market_Open,
+            lastClose: payload.Last_Close_Local || null,
+            lastCloseLabel: payload.Last_Close_Label || null,
+            nextOpenLabel: payload.Next_Open_Label || null
+          }
+        : null,
     // When the AI summary below was written, and how far the price has moved
     // since - lets the page say plainly when the text's own numbers are old.
     moodRecordTime: payload.Mood_Record_Time || null,
@@ -725,6 +735,7 @@ export async function getAlignment(symbol) {
   return {
     kind: payload.Kind || "unclear",
     sentence: payload.Sentence || "",
+    why: payload.Why || null,
     parts: (payload.Parts || []).map((part) => ({
       side: part.Side === "Crowd" ? "Mood" : part.Side,
       lean: part.Lean || null,

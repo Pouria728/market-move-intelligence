@@ -43,9 +43,24 @@ export function clockText(timestamp, now = Date.now()) {
 }
 
 // "as of 9:17 PM" while fresh; "as of 5:27 PM · 4 hours ago" once old.
-export function priceFreshness(priceTime, now = Date.now()) {
+// How close to the close the last price must be to count as "the closing
+// price" rather than a gap in the data.
+const CLOSE_SLACK_MINUTES = 20;
+
+export function priceFreshness(priceTime, now = Date.now(), market = null) {
   const t = parseTime(priceTime);
   if (t === null) return null;
+  // The stock market is closed and the last price is from (around) the close:
+  // the price is not stale, it simply cannot change until the next open.
+  const closeAt = market && market.open === false ? parseTime(market.lastClose) : null;
+  if (closeAt !== null && t >= closeAt - CLOSE_SLACK_MINUTES * MINUTE) {
+    return {
+      isOld: false,
+      isClosed: true,
+      label: market.nextOpenLabel ? `Market closed · reopens ${market.nextOpenLabel} New York time` : "Market closed",
+      title: `NVIDIA trades 9:30 AM to 4 PM New York time on weekdays. This is the last price before the close${market.lastCloseLabel ? ` (${market.lastCloseLabel} New York time)` : ""}; it will not change until the market reopens.`
+    };
+  }
   const minutes = (now - t) / MINUTE;
   const isOld = minutes >= PRICE_OLD_AFTER_MINUTES;
   return {

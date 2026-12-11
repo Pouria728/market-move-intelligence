@@ -61,6 +61,7 @@ export default function AtAGlance({ assets, macroRows }) {
                   <ChangeSymbol value={asset.change24h} /> {flat ? "0.00" : Math.abs(asset.change24h).toFixed(2)}%
                   <small> 24h</small>
                 </span>
+                {asset.market?.open === false ? <span className="at-a-glance__closed">Market closed</span> : null}
               </span>
               {relation ? <span className="at-a-glance__relation">{relation}</span> : null}
               {why ? (

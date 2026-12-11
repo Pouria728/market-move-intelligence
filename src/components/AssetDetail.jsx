@@ -82,7 +82,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
                 <span>(24h)</span>
               </p>
             </div>
-            <PriceAsOf time={asset.currentPriceTime} />
+            <PriceAsOf time={asset.currentPriceTime} market={asset.market} />
           </div>
         </div>
 
