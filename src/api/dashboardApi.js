@@ -885,6 +885,11 @@ export async function getFundamentals(symbol) {
   return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/fundamentals`);
 }
 
+// This week's move in layers: market, group, own (backend week_breakdown.py).
+export async function getWeekBreakdown(symbol) {
+  return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/week-breakdown`);
+}
+
 // Has this happened before? Similar earlier headlines and what the price did
 // after each (backend similar.py).
 export async function getSimilarNews(symbol, signalId) {

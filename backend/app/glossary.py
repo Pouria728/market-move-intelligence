@@ -148,6 +148,8 @@ GLOSSARY = [
      "explain": "Trading outside the normal US stock market hours (9:30 am - 4:00 pm New York time). Fewer people trade then, so prices can jump more on news."},
     {"term": "Nasdaq", "match": ["Nasdaq", "Nasdaq 100", "Nasdaq-100"],
      "explain": "The US stock exchange where most big tech companies, including Nvidia, are listed. \"The Nasdaq\" often means its index of those companies."},
+    {"term": "Percentage points", "match": ["percentage points"],
+     "explain": "The plain difference between two percentages. If Nvidia fell 8% and chip stocks fell 3%, Nvidia fell 5 percentage points more."},
     {"term": "S&P 500", "match": ["S&P 500", "S&P"],
      "explain": "An index of the 500 largest US companies - the most common way to describe how the US stock market as a whole is doing."},
 
@@ -176,7 +178,7 @@ GLOSSARY = [
      "explain": "Money going into (inflows) or out of (outflows) a fund. For Bitcoin ETFs, big outflows mean the funds are selling Bitcoin, which often weighs on the price."},
     {"term": "Stablecoin", "match": ["stablecoin", "stablecoins", "USDT", "USDC", "Tether"],
      "explain": "A crypto coin designed to always be worth $1, used to move money around crypto markets quickly. Growing stablecoin supply often means more money ready to buy crypto."},
-    {"term": "Ethereum (ETH)", "match": ["Ethereum", "ETH"],
+    {"term": "Ethereum (ETH)", "match": ["Ethereum", "Ether", "ETH"],
      "explain": "The second-largest cryptocurrency. It often moves together with Bitcoin."},
     {"term": "Altcoin", "match": ["altcoin", "altcoins"],
      "explain": "Any cryptocurrency other than Bitcoin."},

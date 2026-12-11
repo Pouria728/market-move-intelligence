@@ -4,6 +4,7 @@ import AssetEvidenceStrip from "./AssetEvidenceStrip";
 import StoriesAndNeighbours from "./StoriesAndNeighbours";
 import MarketPulse from "./MarketPulse";
 import BusinessSnapshot from "./BusinessSnapshot";
+import WeekBreakdown from "./WeekBreakdown";
 import { OutlookSection, RisksSection, WatchSection, WhatChanged } from "./MoodSections";
 import AssetIcon from "./AssetIcon";
 import AiFreshness from "./AiFreshness";
@@ -145,6 +146,8 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
       <MarketPulse asset={asset} />
 
       <AssetEvidenceStrip asset={asset} onOpenNews={onOpenNews} />
+
+      <WeekBreakdown asset={asset} />
 
       <BusinessSnapshot asset={asset} />
 

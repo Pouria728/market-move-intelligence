@@ -4910,3 +4910,104 @@ body::before {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Whose move was it this week? (WeekBreakdown.jsx) */
+.week-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.week-split__text {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted-strong);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.week-split__text p {
+  margin: 0;
+}
+
+.week-split__verdict {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.week-split__note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.week-split__bars {
+  display: grid;
+  gap: 10px;
+}
+
+.week-split__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 64px;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+
+.week-split__row--total {
+  padding-top: 10px;
+  border-top: 1px solid rgba(126, 143, 168, 0.18);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Zero sits in the middle; bars grow left (down) or right (up). */
+.week-split__track {
+  position: relative;
+  height: 10px;
+  border-radius: 4px;
+  background: rgba(140, 156, 185, 0.08);
+}
+
+.week-split__track::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: rgba(140, 156, 185, 0.45);
+}
+
+.week-split__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.week-split__bar.is-up {
+  left: 50%;
+  border-radius: 0 4px 4px 0;
+  background: var(--positive);
+}
+
+.week-split__bar.is-down {
+  right: 50%;
+  border-radius: 4px 0 0 4px;
+  background: var(--negative);
+}
+
+.week-split__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .week-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
