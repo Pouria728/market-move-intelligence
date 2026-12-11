@@ -30,7 +30,7 @@ export function assetTypeDescription(label) {
 // snapshot (Market Mood), built from all recent news together. That scope
 // isn't obvious from a bare "Confidence 78%", so it's spelled out on hover.
 export function heroConfidenceDescription(assetName) {
-  return `This is the AI's confidence in its most recent overall read of ${assetName}'s situation - a big-picture snapshot it rebuilds periodically from all the recent news together, not the confidence behind any single headline. For how confident it was on one specific headline, check that headline's own card in the news history below (each one shows "AI confidence: X%" for just that call).`;
+  return `How sure the AI says it is about this summary of ${assetName} - its own rating, not a calculated figure. The line under the bar shows whether its past ratings at this level have actually held up.`;
 }
 
 // Hovering the number/bar itself (as opposed to the "Overall confidence"
@@ -502,4 +502,94 @@ export function measurementNote(item) {
     notes.push("Bigger news pointing the other way came out later that day, so this is judged on its first hour only.");
   }
   return notes.length ? notes.join(" ") : null;
+}
+
+// How this asset's 24h move relates to the broader market (S&P 500 and
+// Nasdaq average) - the same rules as macroTakeaway, as a short label for
+// the "Right now" summary. Returns null without market data.
+export function marketRelation(assetChange24h, macroRows) {
+  if (assetChange24h === null || assetChange24h === undefined || !macroRows || macroRows.length === 0) {
+    return null;
+  }
+  const bySymbol = Object.fromEntries(macroRows.map((row) => [row.symbol, row]));
+  const changes = [bySymbol.SP500?.changePercent, bySymbol.NASDAQ?.changePercent].filter(
+    (value) => value !== null && value !== undefined
+  );
+  if (changes.length === 0) {
+    return null;
+  }
+  const market = changes.reduce((a, b) => a + b, 0) / changes.length;
+  const assetFlat = Math.abs(assetChange24h) < 0.4;
+
+  if (magnitudeWord(market) === "flat") {
+    return assetFlat
+      ? "A quiet day, like the rest of the market"
+      : "Moving on its own - the wider market is flat";
+  }
+  if (assetFlat) {
+    return market > 0 ? "Sitting still while the market rises" : "Holding steady while the market falls";
+  }
+  if (Math.sign(assetChange24h) !== Math.sign(market)) {
+    return "Moving against the wider market";
+  }
+  if (Math.abs(assetChange24h) > Math.abs(market) * 1.8) {
+    return "Mostly its own story - moving far more than the market";
+  }
+  if (Math.abs(assetChange24h) < Math.abs(market) * 0.5) {
+    return market > 0 ? "Lagging behind a rising market" : "Holding up better than the market";
+  }
+  return "Mostly following the wider market";
+}
+
+// The first sentence of an AI text, cut at a word if it is still long.
+export function firstSentence(text, maxLength = 160) {
+  if (!text) return "";
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  const match = clean.match(/^.+?[.!?](?=\s|$)/);
+  let sentence = match ? match[0] : clean;
+  if (sentence.length > maxLength) {
+    sentence = `${sentence.slice(0, maxLength).replace(/\s+\S*$/, "")}…`;
+  }
+  return sentence;
+}
+
+// Today's main kind of news checked against what that kind has measurably
+// done before (backend news_types.build_today_check). Full version for the
+// asset page; `short` gives one compact sentence for the overview card.
+export function todayCheckSentences(check, assetName, { short = false } = {}) {
+  if (!check) return null;
+  const share = check.todayCount / Math.max(1, check.todayTotal);
+  if (short) {
+    const lead =
+      share > 0.5
+        ? `Today's important news is mostly ${check.category} (${check.todayCount} of ${check.todayTotal} headlines).`
+        : `The most common kind of important news today is ${check.category} (${check.todayCount} of ${check.todayTotal} headlines).`;
+    if (!check.enough) {
+      return [lead, "Too few past cases of this kind of news to say what it usually does."];
+    }
+    const vs =
+      check.standout === "more"
+        ? `clearly more often than news in general (${check.overallClearPercent}%)`
+        : check.standout === "less"
+          ? `less often than news in general (${check.overallClearPercent}%)`
+          : `about as often as any news (${check.overallClearPercent}%)`;
+    return [lead, `In the past, this kind of news clearly moved ${assetName} ${check.clearMovePercent}% of the time - ${vs}.`];
+  }
+  const intro =
+    share > 0.5
+      ? `Today's important headlines are mostly about ${check.category} (${check.todayCount} of ${check.todayTotal}).`
+      : `The most common kind of important headline today is ${check.category} (${check.todayCount} of ${check.todayTotal}).`;
+  if (!check.enough) {
+    return [intro, "There are still too few past cases of this kind of news to say what it usually does to the price."];
+  }
+  const compared =
+    check.standout === "more"
+      ? `clearly more often than news in general (${check.overallClearPercent}%)`
+      : check.standout === "less"
+        ? `less often than news in general (${check.overallClearPercent}%)`
+        : `about as often as news in general (${check.overallClearPercent}%)`;
+  return [
+    intro,
+    `In the past, this kind of news moved ${assetName} clearly beyond ${check.benchmark} ${check.clearMoves} of ${check.moves} times (${check.clearMovePercent}%) - ${compared}. Its typical effect by the next trading day was ${check.typicalMovePercent?.toFixed(1)}%, up or down.`
+  ];
 }

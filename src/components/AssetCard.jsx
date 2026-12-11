@@ -1,7 +1,6 @@
 import React from "react";
 import Explain from "./Explain";
 import {
-  assetTypeDescription,
   confidenceNumberDescription,
   formatPercent,
   getCalibratedConfidence,
@@ -14,6 +13,7 @@ import {
   tagDescription
 } from "../utils/impactFormat";
 import AiFreshness from "./AiFreshness";
+import DataSays from "./DataSays";
 import AssetEvents from "./AssetEvents";
 import PriceAsOf from "./PriceAsOf";
 import AssetIcon from "./AssetIcon";
@@ -99,6 +99,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
 
   return (
     <article
+      id={`asset-card-${asset.id}`}
       ref={revealRef}
       className={`asset-card spotlight reveal asset-card--${asset.id} card-heat--${cardHeat}${isShown ? " is-visible" : ""}`}
       onMouseMove={handleSpotlightMove}
@@ -112,18 +113,6 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
       <div className="spotlight__glow" aria-hidden="true" />
       <div className="asset-card__main">
         <section className="asset-card__identity">
-          <div className="asset-card__meta">
-            <Tooltip text={assetTypeDescription(asset.id === "btc" ? "Digital Asset" : "Equity Signal")}>
-              <span className="asset-badge">{asset.id === "btc" ? "Digital Asset" : "Equity Signal"}</span>
-            </Tooltip>
-            <span className="asset-badge asset-badge--subtle">{rangeLabel} context</span>
-            {rangeStats.recordCount ? (
-              <span className="asset-badge asset-badge--subtle">
-                {rangeStats.recordCount} ticks · {rangeLabel.toLowerCase()} records
-              </span>
-            ) : null}
-          </div>
-
           <div className="asset-card__title-row">
             <AssetIcon symbol={asset.symbol} />
             <div>
@@ -251,7 +240,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
               className={`confidence-meter__label${confidenceIsUnverified ? " confidence-meter__label--unverified" : ""}`}
             >
               <Tooltip text={heroConfidenceDescription(asset.name)}>
-                <span>Overall confidence</span>
+                <span>How sure the AI is</span>
               </Tooltip>
               <Tooltip
                 text={confidenceNumberDescription(asset.confidence, asset.moodTrackRecord?.confidenceBreakdown)}
@@ -320,10 +309,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
         </aside>
       </div>
 
-      <footer className="ai-footer">
-        <span>AI Insight</span>
-        <p><Explain text={asset.aiInsight} /></p>
-      </footer>
+      <DataSays asset={asset} />
     </article>
   );
 }

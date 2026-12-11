@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
-import { headlineTakeaway, outcomeMeta } from "../utils/impactFormat";
+import { headlineTakeaway, outcomeMeta, todayCheckSentences } from "../utils/impactFormat";
 
 // Below this many clear-cut calls a percentage swings too much on one
 // result to be worth quoting on its own, so the sentence says so.
@@ -30,28 +30,6 @@ function moodSentence(moodTrackRecord) {
 
   const { confirmed, againstCall } = moodTrackRecord;
   return `Its day-ahead mood calls: ${confirmed} right, ${againstCall} wrong so far.`;
-}
-
-// Today's main story checked against what that kind of news has really done.
-function todayCheckSentences(check, assetName) {
-  const share = check.todayCount / Math.max(1, check.todayTotal);
-  const intro =
-    share > 0.5
-      ? `Today's important headlines are mostly about ${check.category} (${check.todayCount} of ${check.todayTotal}).`
-      : `The most common kind of important headline today is ${check.category} (${check.todayCount} of ${check.todayTotal}).`;
-  if (!check.enough) {
-    return [intro, "There are still too few past cases of this kind of news to say what it usually does to the price."];
-  }
-  const compared =
-    check.standout === "more"
-      ? `clearly more often than news in general (${check.overallClearPercent}%)`
-      : check.standout === "less"
-        ? `less often than news in general (${check.overallClearPercent}%)`
-        : `about as often as news in general (${check.overallClearPercent}%)`;
-  return [
-    intro,
-    `In the past, this kind of news moved ${assetName} clearly beyond ${check.benchmark} ${check.clearMoves} of ${check.moves} times (${check.clearMovePercent}%) - ${compared}. Its typical effect by the next trading day was ${check.typicalMovePercent?.toFixed(1)}%, up or down.`
-  ];
 }
 
 /**

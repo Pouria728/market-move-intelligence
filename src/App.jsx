@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AboutPanel from "./components/AboutPanel";
 import AssetCard from "./components/AssetCard";
+import AtAGlance from "./components/AtAGlance";
 import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
@@ -245,22 +246,7 @@ export default function App() {
           <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
         ) : !selectedAssetId ? (
           <section className="overview-page">
-            <div className="page-intro">
-              <div>
-                <p className="section-eyebrow">Overview</p>
-                <h2>Why did it move?</h2>
-                <div className="page-intro__meta">
-                  <span className="section-badge">Companion to TradingView</span>
-                  <span className="section-note">
-                    Narrative-first market context for BTC and NVDA.
-                  </span>
-                </div>
-              </div>
-              <p>
-                A companion intelligence layer for TradingView. It does not replace charting.
-                It explains the move by connecting price, news, macro context, and AI analysis.
-              </p>
-            </div>
+            {!overviewLoading && !overviewError ? <AtAGlance assets={assets} macroRows={macroRows} /> : null}
 
             {overviewLoading ? (
               <div className="overview-stack">

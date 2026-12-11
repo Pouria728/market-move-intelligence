@@ -96,7 +96,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
               className={`confidence-meter__label${confidenceIsUnverified ? " confidence-meter__label--unverified" : ""}`}
             >
               <Tooltip text={heroConfidenceDescription(asset.name)}>
-                <span>Overall confidence</span>
+                <span>How sure the AI is</span>
               </Tooltip>
               <Tooltip
                 text={confidenceNumberDescription(asset.confidence, asset.moodTrackRecord?.confidenceBreakdown)}
@@ -186,10 +186,6 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
           <WatchSection asset={asset} wide />
       </div>
 
-      <footer className="detail-ai-footer">
-        <span>AI Insight</span>
-        <p><Explain text={asset.aiInsight} /></p>
-      </footer>
     </section>
   );
 }
