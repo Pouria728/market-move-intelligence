@@ -168,6 +168,18 @@ def _to_float(value) -> Optional[float]:
         return None
 
 
+def _to_confidence(value) -> Optional[float]:
+    """The AI's stated confidence, on its 0-1 scale. A few early rows (June
+    2026, before the prompt fixed the format) hold 0, whole numbers like 4-6,
+    or words like "High" - not a real probability. Those are treated as "no
+    confidence given" instead of 0% or 400%, so they can't distort the
+    confidence check."""
+    number = _to_float(value)
+    if number is None or not 0 < number <= 1:
+        return None
+    return number
+
+
 def _pct_change(base: Optional[float], new: Optional[float]) -> Optional[float]:
     if base is None or new is None or base == 0:
         return None
@@ -714,7 +726,7 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
                 "Relation": _clean_str(signal["Relation"]),
                 "Sentiment": signal["Sentiment"],
                 "Importance": signal["Importance"],
-                "Confidence": _to_float(signal["Confidence"]),
+                "Confidence": _to_confidence(signal["Confidence"]),
                 "Summary": signal["Summary"],
                 "Analyst_Summary": signal["Analyst_Summary"],
                 "Market_Narrative": signal["Market_Narrative"],
@@ -932,7 +944,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
                     "Measured_From": start.isoformat(),
                     "Measured_Session": ext_plan["session"],
                     "Sentiment": mood["Mood_Sentiment"],
-                    "Confidence": _to_float(mood["Confidence"]),
+                    "Confidence": _to_confidence(mood["Confidence"]),
                     "Price_At_Signal": price_at_signal,
                     "Price_1h_After": horizon_prices.get(1),
                     "Price_24h_After": horizon_prices.get(24),
@@ -971,7 +983,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
                 "Measured_From": start.isoformat(),
                 "Measured_Session": None,
                 "Sentiment": mood["Mood_Sentiment"],
-                "Confidence": _to_float(mood["Confidence"]),
+                "Confidence": _to_confidence(mood["Confidence"]),
                 "Price_At_Signal": price_at_signal,
                 "Price_1h_After": horizon_prices.get(1),
                 "Price_24h_After": horizon_prices.get(24),

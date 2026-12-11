@@ -50,7 +50,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**74 tests, in four groups:**
+**84 tests, in four groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -125,13 +125,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (74 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
+**Verification** — pytest (84 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 74 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 84 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

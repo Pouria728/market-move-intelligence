@@ -147,3 +147,13 @@ def test_headline_falls_back_to_a_shortened_summary():
 )
 def test_news_category(text, expected):
     assert impact.classify_category(text) == expected
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [("0.85", 0.85), ("0.90", 0.9), ("1", 1.0), (0.6, 0.6),
+     ("0", None), ("0.00", None), ("4", None), ("High", None), ("", None), (None, None)],
+)
+def test_only_real_probabilities_count_as_confidence(raw, expected):
+    # Early rows held 0, whole numbers or words - "not given", never 0% or 400%.
+    assert impact._to_confidence(raw) == expected
