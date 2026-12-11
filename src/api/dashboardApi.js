@@ -902,6 +902,12 @@ export async function getWeekBreakdown(symbol) {
   return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/week-breakdown`);
 }
 
+// Where did the AI get that? Claims in the latest AI summary with the
+// headline each came from (backend claim_sources.py).
+export async function getClaimSources(symbol) {
+  return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/claim-sources`);
+}
+
 // Has this happened before? Similar earlier headlines and what the price did
 // after each (backend similar.py).
 export async function getSimilarNews(symbol, signalId) {

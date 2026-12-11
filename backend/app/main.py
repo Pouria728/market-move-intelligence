@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
-from . import alignment, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
+from . import alignment, claim_sources, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
@@ -352,6 +352,14 @@ def get_week_breakdown(symbol: str):
     beyond the market, and the asset's own move beyond its group."""
     upper = _validate_symbol(symbol)
     return week_breakdown.build_week_breakdown(upper)
+
+
+@app.get("/api/assets/{symbol}/claim-sources")
+def get_claim_sources(symbol: str):
+    """For each claim in the latest AI summary, the headline it most likely
+    came from (or none, when no headline matches clearly)."""
+    upper = _validate_symbol(symbol)
+    return claim_sources.build_claim_sources(upper)
 
 
 @app.get("/api/assets/{symbol}/stories")

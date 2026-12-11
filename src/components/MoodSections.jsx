@@ -1,5 +1,6 @@
 import React from "react";
 import Explain from "./Explain";
+import { ClaimSource, useClaimSources } from "./ClaimSources";
 
 // Sections 4-6 of the asset page. Newer mood summaries come structured
 // (asset.structuredMood); older ones only have flat text, so each section
@@ -17,13 +18,16 @@ function StatusChip({ status }) {
   );
 }
 
-function TaggedList({ items }) {
+function TaggedList({ items, sources }) {
   return (
     <ul className="bullet-list bullet-list--compact tagged-list">
       {items.map((item) => (
         <li key={item.text}>
           <StatusChip status={item.status} />
-          <p><Explain text={item.text} /></p>
+          <div>
+            <p><Explain text={item.text} /></p>
+            <ClaimSource data={sources} text={item.text} />
+          </div>
         </li>
       ))}
     </ul>
@@ -33,6 +37,7 @@ function TaggedList({ items }) {
 export function RisksSection({ asset }) {
   const mood = asset.structuredMood;
   const structured = mood && (mood.risks.length > 0 || mood.opportunities.length > 0);
+  const sources = useClaimSources(asset.symbol);
 
   return (
     <section className="panel detail-section">
@@ -41,7 +46,7 @@ export function RisksSection({ asset }) {
         <div>
           <span>Risks</span>
           {structured ? (
-            <TaggedList items={mood.risks} />
+            <TaggedList items={mood.risks} sources={sources} />
           ) : (
             <ul className="bullet-list bullet-list--compact">
               {asset.risks.map((risk) => (
@@ -53,7 +58,7 @@ export function RisksSection({ asset }) {
         <div>
           <span>Opportunities</span>
           {structured ? (
-            <TaggedList items={mood.opportunities} />
+            <TaggedList items={mood.opportunities} sources={sources} />
           ) : (
             <ul className="bullet-list bullet-list--compact">
               {asset.opportunities.map((opportunity) => (

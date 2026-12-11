@@ -8,6 +8,7 @@ import WeekBreakdown from "./WeekBreakdown";
 import { OutlookSection, RisksSection, WatchSection, WhatChanged } from "./MoodSections";
 import AssetIcon from "./AssetIcon";
 import AiFreshness from "./AiFreshness";
+import { SourcesLine } from "./ClaimSources";
 import PriceAsOf from "./PriceAsOf";
 import useCountUp from "../hooks/useCountUp";
 import usePriceStats, { PRICE_RANGE_OPTIONS } from "../hooks/usePriceStats";
@@ -162,6 +163,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
           <section className="panel detail-section">
             <p className="detail-section__index">1. Current situation</p>
             <p><Explain text={asset.currentSituation} /></p>
+            <SourcesLine symbol={asset.symbol} />
             <WhatChanged asset={asset} />
           </section>
 

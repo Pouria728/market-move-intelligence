@@ -5033,3 +5033,46 @@ body::before {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* Where did the AI get that? (ClaimSources.jsx) */
+.claim-sources {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.claim-sources a {
+  color: var(--muted-strong);
+}
+
+.claim-sources a:hover {
+  color: var(--text);
+}
+
+.claim-sources__label {
+  font-weight: 700;
+}
+
+.claim-sources__outlet {
+  color: var(--muted);
+}
+
+.claim-sources--none {
+  font-style: italic;
+}
+
+.latest-impact-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.latest-impact-card__title a:hover {
+  text-decoration: underline;
+}
+
+.latest-impact-card__outlet {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}

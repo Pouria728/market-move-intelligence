@@ -16,6 +16,7 @@ import AiFreshness from "./AiFreshness";
 import DataSays from "./DataSays";
 import AssetEvents from "./AssetEvents";
 import JustHappened from "./JustHappened";
+import { SourcesLine } from "./ClaimSources";
 import Contradiction from "./Contradiction";
 import PriceAsOf from "./PriceAsOf";
 import AssetIcon from "./AssetIcon";
@@ -161,7 +162,18 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
 
             {latestImpact ? (
               <>
-                <p className="latest-impact-card__title"><Explain text={latestImpact.title} /></p>
+                <p className="latest-impact-card__title">
+                  {latestImpact.sourceUrl ? (
+                    <a href={latestImpact.sourceUrl} target="_blank" rel="noreferrer">
+                      <Explain text={latestImpact.title} />
+                    </a>
+                  ) : (
+                    <Explain text={latestImpact.title} />
+                  )}
+                  {latestImpact.sourceName && latestImpact.sourceName !== "Unknown source" ? (
+                    <span className="latest-impact-card__outlet"> · {latestImpact.sourceName}</span>
+                  ) : null}
+                </p>
                 {latestImpactTakeaway ? (
                   <p className={`impact-card__takeaway impact-card__takeaway--${latestOutcome.tone}`}>
                     <Explain text={latestImpactTakeaway} />
@@ -237,6 +249,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
           </header>
           <AiFreshness asset={asset} />
           <p><Explain text={asset.currentSituation} /></p>
+          <SourcesLine symbol={asset.symbol} />
           <div className="confidence-meter">
             <div
               className={`confidence-meter__label${confidenceIsUnverified ? " confidence-meter__label--unverified" : ""}`}
