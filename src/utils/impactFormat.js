@@ -593,3 +593,29 @@ export function todayCheckSentences(check, assetName, { short = false } = {}) {
     `In the past, this kind of news moved ${assetName} clearly beyond ${check.benchmark} ${check.clearMoves} of ${check.moves} times (${check.clearMovePercent}%) - ${compared}. Its typical effect by the next trading day was ${check.typicalMovePercent?.toFixed(1)}%, up or down.`
   ];
 }
+
+// The AI against the simplest guess on the same clear moves: always calling
+// the direction that was more common (backend impact.naive_baseline).
+export function baselineSentence(baseline) {
+  if (!baseline || !baseline.guess || baseline.decisive === 0) {
+    return null;
+  }
+  const { guess, guessRight, decisive, aiRight, winsWhenDifferent, lossesWhenDifferent, verdict } = baseline;
+  const base =
+    `A simple guess - always saying "${guess}", the more common direction - would have been right ` +
+    `${guessRight} times out of ${decisive}; the AI was right ${aiRight} times.`;
+  const differ = winsWhenDifferent + lossesWhenDifferent;
+  const where = differ
+    ? ` Where the two disagreed, the AI was right ${winsWhenDifferent} of ${differ} times.`
+    : "";
+  switch (verdict) {
+    case "better":
+      return `${base}${where} So far the AI is clearly better than that guess.`;
+    case "worse":
+      return `${base}${where} So far the AI is clearly worse than that guess.`;
+    case "not_clearly":
+      return `${base}${where} So far the AI is not clearly better than that guess.`;
+    default:
+      return `${base} Too few clear moves yet to say whether the AI beats that guess.`;
+  }
+}

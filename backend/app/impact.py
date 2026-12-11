@@ -348,7 +348,7 @@ def _judge_market_move(symbol: str, move: list[dict]) -> dict:
     # Important news pointed both ways while the market was closed and all of
     # it landed on the same opening move (see _mark_mixed_closed_market_news).
     if any(e.get("Closed_Market_Mixed") for e in move):
-        return {"Outcome": "Inconclusive", "Confidence": confidence}
+        return {"Outcome": "Inconclusive", "Confidence": confidence, "Call": call}
 
     # A day-long read that later big news landed inside can't be credited to
     # this move (see _mark_later_news_overlap): judge on the clean first hour
@@ -365,9 +365,10 @@ def _judge_market_move(symbol: str, move: list[dict]) -> dict:
         horizon = 1
     changes = [c for c in changes if c is not None]
     if not changes:
-        return {"Outcome": "Inconclusive", "Confidence": confidence}
+        return {"Outcome": "Inconclusive", "Confidence": confidence, "Call": call}
 
     return {
+        "Call": call,
         # Blends 24h and 1h reads (per-entry fallback), but 24h is the common
         # case and the steadier one - judged against that horizon's threshold.
         "Outcome": _judge_move(call, statistics.median(changes), _move_threshold(symbol, horizon)),
@@ -449,6 +450,61 @@ def _mark_mixed_closed_market_news(symbol: str, entries: list[dict]) -> None:
                 e["Outcome"] = "Inconclusive"
 
 
+def naive_baseline(moves: list[dict]) -> dict:
+    """The AI against the simplest possible guess on the same clear moves:
+    always calling the direction that turned out to be more common (always
+    "up" or always "down", chosen with hindsight, which favours the guess).
+
+    Fair comparison on the cases where the two disagree (the AI called the
+    less common direction): the AI wins those it got right and loses those it
+    got wrong. An exact binomial test against 50% at the 5% level decides
+    whether the AI is clearly better, clearly worse, or neither; fewer than
+    BASELINE_MIN_DECISIVE clear moves is too few to say."""
+    decisive = [m for m in moves if m["Outcome"] in ("Confirmed", "Against Call") and m.get("Call") in ("Bullish", "Bearish")]
+    went_up = 0
+    for m in decisive:
+        right = m["Outcome"] == "Confirmed"
+        went_up += (m["Call"] == "Bullish") == right
+    n = len(decisive)
+    result = {"Decisive": n, "Went_Up": went_up, "Went_Down": n - went_up}
+    if n == 0:
+        result["Verdict"] = "too_few"
+        return result
+    guess = "up" if went_up >= n - went_up else "down"
+    guess_call = "Bullish" if guess == "up" else "Bearish"
+    guess_right = max(went_up, n - went_up)
+    ai_right = sum(1 for m in decisive if m["Outcome"] == "Confirmed")
+    differ = [m for m in decisive if m["Call"] != guess_call]
+    wins = sum(1 for m in differ if m["Outcome"] == "Confirmed")
+    losses = len(differ) - wins
+    result.update({
+        "Guess": guess,
+        "Guess_Right": guess_right,
+        "Guess_Accuracy_Percent": _pct(guess_right, n),
+        "AI_Right": ai_right,
+        "AI_Wins_When_Different": wins,
+        "AI_Losses_When_Different": losses,
+    })
+    if n < BASELINE_MIN_DECISIVE:
+        result["Verdict"] = "too_few"
+    elif wins + losses and _binomial_upper(wins, wins + losses) < 0.05:
+        result["Verdict"] = "better"
+    elif wins + losses and _binomial_upper(losses, wins + losses) < 0.05:
+        result["Verdict"] = "worse"
+    else:
+        result["Verdict"] = "not_clearly"
+    return result
+
+
+BASELINE_MIN_DECISIVE = 10
+
+
+def _binomial_upper(k: int, n: int) -> float:
+    """P(X >= k) for X ~ Binomial(n, 0.5)."""
+    from math import comb
+    return sum(comb(n, i) for i in range(k, n + 1)) / 2 ** n
+
+
 def compute_track_record(symbol: str) -> dict:
     """Aggregates outcomes across every signal on record for this asset -
     the honest, full-history version of 'was the AI actually right', not
@@ -484,6 +540,7 @@ def compute_track_record(symbol: str) -> dict:
         "Signal_Directional_Accuracy_Percent": _pct(signal_counts["Confirmed"], signal_decisive),
         "Confidence_Breakdown": confidence_breakdown,
         "Calibration_Error_Percent": _expected_calibration_error(confidence_breakdown),
+        "Baseline": naive_baseline(moves),
     }
 
 

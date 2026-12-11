@@ -1,6 +1,8 @@
 import React from "react";
 import useCountUp from "../hooks/useCountUp";
 import ConfidenceCheck from "./ConfidenceCheck";
+import Explain from "./Explain";
+import { baselineSentence } from "../utils/impactFormat";
 
 function formatPercent(value) {
   if (value === null || value === undefined) {
@@ -34,8 +36,10 @@ export default function TrackRecordSummary({ trackRecord }) {
     directionalAccuracyPercent,
     signalDirectionalAccuracyPercent,
     confidenceBreakdown,
-    calibrationErrorPercent
+    calibrationErrorPercent,
+    baseline
   } = trackRecord;
+  const versusGuess = baselineSentence(baseline);
 
   const confirmedShare = marketMoves ? (confirmed / marketMoves) * 100 : 0;
   const againstShare = marketMoves ? (againstCall / marketMoves) * 100 : 0;
@@ -70,6 +74,13 @@ export default function TrackRecordSummary({ trackRecord }) {
           {noPriceData > 0 ? ` · ${noPriceData} without price data` : ""}
         </span>
       </div>
+
+      {versusGuess ? (
+        <p className="track-record__baseline">
+          <span className="track-record__baseline-label">Against a simple guess</span>
+          <Explain text={versusGuess} />
+        </p>
+      ) : null}
 
       <div
         className="track-record__bar"

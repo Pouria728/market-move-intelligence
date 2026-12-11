@@ -503,7 +503,19 @@ function mapTrackRecord(payload) {
       accuracyPercent: toNullableNumber(bucket.Accuracy_Percent),
       avgConfidencePercent: toNullableNumber(bucket.Avg_Confidence_Percent)
     })),
-    calibrationErrorPercent: toNullableNumber(payload.Calibration_Error_Percent)
+    calibrationErrorPercent: toNullableNumber(payload.Calibration_Error_Percent),
+    baseline: payload.Baseline
+      ? {
+          decisive: toNumber(payload.Baseline.Decisive, 0),
+          guess: payload.Baseline.Guess || null,
+          guessRight: toNumber(payload.Baseline.Guess_Right, 0),
+          guessAccuracyPercent: toNullableNumber(payload.Baseline.Guess_Accuracy_Percent),
+          aiRight: toNumber(payload.Baseline.AI_Right, 0),
+          winsWhenDifferent: toNumber(payload.Baseline.AI_Wins_When_Different, 0),
+          lossesWhenDifferent: toNumber(payload.Baseline.AI_Losses_When_Different, 0),
+          verdict: payload.Baseline.Verdict || "too_few"
+        }
+      : null
   };
 }
 

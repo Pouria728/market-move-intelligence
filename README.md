@@ -33,7 +33,7 @@ Most tools show you a price chart. This one is a companion to charting tools lik
 Reading financial news is easy. Knowing whether it actually *mattered* is not. This project tries to close that gap by doing three things most dashboards don't:
 
 - **It measures, not just reports.** Every headline gets its real 1-hour and next-day price reaction attached to it, adjusted against a sector benchmark (SOX for NVDA, an ETH+QQQ blend for BTC) so a broad market rally isn't mistaken for one story's own effect.
-- **It grades its own calls.** An AI track record tracks how often the system's Bullish/Bearish reads have actually held up - including an honest calibration check on whether its *stated* confidence means anything (so far: not reliably).
+- **It grades its own calls.** An AI track record tracks how often the system's Bullish/Bearish reads have actually held up - including an honest calibration check on whether its *stated* confidence means anything (so far: not reliably). It is also compared with the simplest possible guess - always calling the more common direction - and for Bitcoin, so far, the AI does no better than that guess. The page says so.
 - **It writes for a human, not an analyst.** No unexplained jargon, no raw data dumps - every section ends in a plain-language verdict, with the supporting numbers available on hover for anyone who wants them.
 
 ## What makes this technically interesting
@@ -61,7 +61,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**127 tests, in eight groups:**
+**133 tests, in nine groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -73,6 +73,7 @@ python -m pytest
 | **Just happened** ([`test_just_happened.py`](backend/tests/test_just_happened.py)) | The headline shown as an event's result is the first important one that matches that kind of event, within 12 hours · Nvidia reacts to a weekend event at the first trade after it, Bitcoin at once · a normal hour is the median of quiet days at the same clock time, and needs at least 15 of them |
 | **Company results** ([`test_fundamentals.py`](backend/tests/test_fundamentals.py)) | Nvidia's January year-end gives the right fiscal quarter · the fourth quarter is the full year minus nine months, but per-share profit is never derived that way · a later filing of the same quarter wins · numbers the SEC data doesn't have are left empty, not invented |
 | **Whose move was it** ([`test_week_breakdown.py`](backend/tests/test_week_breakdown.py)) | Market, group and own layers always add up to the asset's move · a layer is only called the main driver if it is at least half of all the movement · at the weekend the stock market's "now" is Friday's close · prices older than a long weekend are not used |
+| **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
 
@@ -147,13 +148,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (127 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
+**Verification** — pytest (133 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 127 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 133 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
-import { headlineTakeaway, outcomeMeta, todayCheckSentences } from "../utils/impactFormat";
+import { baselineSentence, headlineTakeaway, outcomeMeta, todayCheckSentences } from "../utils/impactFormat";
 
 // Below this many clear-cut calls a percentage swings too much on one
 // result to be worth quoting on its own, so the sentence says so.
@@ -61,6 +61,9 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
       <div className="evidence-strip__record">
         <p className="detail-section__index">Is the AI usually right?</p>
         <p className="evidence-strip__sentence">{headlineSentence(asset.trackRecord)}</p>
+        {baselineSentence(asset.trackRecord?.baseline) ? (
+          <p className="evidence-strip__aside"><Explain text={baselineSentence(asset.trackRecord.baseline)} /></p>
+        ) : null}
         {mood ? <p className="evidence-strip__aside">{mood}</p> : null}
       </div>
 
