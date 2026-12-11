@@ -1,17 +1,40 @@
+import contextlib
 import datetime
 import json
 import logging
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from . import market_hours
 from . import alignment, config, crowd_mood, db, events, glossary, impact, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
 
-app = FastAPI(title="BTC-NVDA Dashboard API", version="0.1.0")
+
+
+def _keep_measurements_warm() -> None:
+    """Background loop: rebuild the shared measurements a little before the
+    one-minute cache runs out, so page loads read ready-made results."""
+    while True:
+        try:
+            impact.refresh_caches()
+        except Exception:  # a database hiccup must not kill the loop
+            logging.getLogger(__name__).exception("warming measurements failed")
+        time.sleep(max(impact.NEWS_IMPACT_CACHE_SECONDS - 15, 15))
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(_app):
+    threading.Thread(target=_keep_measurements_warm, name="measurement-warmer", daemon=True).start()
+    yield
+
+
+app = FastAPI(title="BTC-NVDA Dashboard API", version="0.1.0", lifespan=_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -52,7 +75,7 @@ def health():
 def get_overview():
     """One row per asset: current price, 24h stats, and the latest market mood."""
     rows = db.fetch_all("SELECT * FROM dbo.vw_Dashboard_AssetOverview ORDER BY Asset_Symbol")
-    return [{**row, **_mood_drift(row)} for row in rows]
+    return [{**row, **_mood_drift(row), **_market_status(row)} for row in rows]
 
 
 def _to_datetime(value):
@@ -64,6 +87,13 @@ def _to_datetime(value):
         except ValueError:
             return None
     return None
+
+
+def _market_status(row: dict) -> dict:
+    """NVIDIA only trades in New York market hours; Bitcoin never closes."""
+    if row.get("Asset_Symbol") != "NVDA":
+        return {"Market_Open": None}
+    return market_hours.market_status(datetime.datetime.now())
 
 
 def _mood_drift(row: dict) -> dict:
@@ -150,7 +180,7 @@ def get_asset_detail(symbol: str):
     if row is None:
         raise HTTPException(status_code=404, detail=f"No detail data available yet for '{upper}'.")
 
-    return {**row, **_structured_mood(upper, row.get("Mood_Record_Time")), **_mood_drift(row)}
+    return {**row, **_structured_mood(upper, row.get("Mood_Record_Time")), **_mood_drift(row), **_market_status(row)}
 
 
 def _parse_json(text):

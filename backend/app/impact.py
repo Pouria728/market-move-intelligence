@@ -18,6 +18,8 @@ import bisect
 import datetime
 import re
 import statistics
+import threading
+import time
 from collections import Counter
 from decimal import Decimal
 from typing import Optional
@@ -485,10 +487,33 @@ def compute_track_record(symbol: str) -> dict:
     }
 
 
+# Every measured headline for an asset is rebuilt from the full price history,
+# and a page load asks for it from several places at once (track record,
+# highlights, news history, news types, stories...). Build it once per asset,
+# share it for a minute, and make simultaneous callers wait for that one build.
+NEWS_IMPACT_CACHE_SECONDS = 60
+_ALL_SIGNALS = 100000
+_impact_cache: dict[str, tuple[float, list[dict]]] = {}
+_impact_locks: dict[str, threading.Lock] = {}
+_impact_locks_guard = threading.Lock()
+
+
 def build_news_impact(symbol: str, limit: int) -> list[dict]:
     """The `limit` most recent signals, newest first - including ones whose
     outcome isn't known yet, so fresh news is never hidden behind old
-    headlines that happen to have a result."""
+    headlines that happen to have a result. Measured over the full history
+    (so overlap rules see every neighbour) and cached briefly."""
+    with _impact_locks_guard:
+        lock = _impact_locks.setdefault(symbol, threading.Lock())
+    with lock:
+        cached = _impact_cache.get(symbol)
+        if cached is None or time.monotonic() - cached[0] > NEWS_IMPACT_CACHE_SECONDS:
+            cached = (time.monotonic(), _compute_news_impact(symbol, _ALL_SIGNALS))
+            _impact_cache[symbol] = cached
+    return list(cached[1][:limit])
+
+
+def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
     signals = db.fetch_all_raw(
         """
         SELECT TOP (?) ID, Sentiment, Importance, Summary,
@@ -1026,7 +1051,14 @@ def compute_mood_track_record(symbol: str) -> dict:
     per-headline signals - so the Confidence number shown at the top of the
     dashboard finally has its own, correctly-matched accuracy history
     instead of borrowing (or going without) one."""
-    entries = build_mood_impact(symbol, limit=100000)
+    with _impact_locks_guard:
+        lock = _impact_locks.setdefault("mood:" + symbol, threading.Lock())
+    with lock:
+        cached = _impact_cache.get("mood:" + symbol)
+        if cached is None or time.monotonic() - cached[0] > NEWS_IMPACT_CACHE_SECONDS:
+            cached = (time.monotonic(), build_mood_impact(symbol, limit=_ALL_SIGNALS))
+            _impact_cache["mood:" + symbol] = cached
+    entries = cached[1]
 
     pending = Counter(e["Outcome"] for e in entries if e["Outcome"] in ("Too Early", "No Price Data"))
     moves = [_judge_market_move(symbol, move) for move in _group_mood_forecasts(entries)]
@@ -1052,3 +1084,19 @@ def compute_mood_track_record(symbol: str) -> dict:
         "Confidence_Breakdown": confidence_breakdown,
         "Calibration_Error_Percent": _expected_calibration_error(confidence_breakdown),
     }
+
+
+def refresh_caches(symbols=("BTC", "NVDA")) -> None:
+    """Rebuild the shared headline and mood measurements ahead of time, so a
+    visitor almost never waits for the heavy first build."""
+    for symbol in symbols:
+        fresh = (time.monotonic(), _compute_news_impact(symbol, _ALL_SIGNALS))
+        with _impact_locks_guard:
+            lock = _impact_locks.setdefault(symbol, threading.Lock())
+        with lock:
+            _impact_cache[symbol] = fresh
+        mood = (time.monotonic(), build_mood_impact(symbol, limit=_ALL_SIGNALS))
+        with _impact_locks_guard:
+            lock = _impact_locks.setdefault("mood:" + symbol, threading.Lock())
+        with lock:
+            _impact_cache["mood:" + symbol] = mood
