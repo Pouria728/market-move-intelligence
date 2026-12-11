@@ -22,7 +22,7 @@ from collections import Counter
 from decimal import Decimal
 from typing import Optional
 
-from . import db, market_hours
+from . import db, extended_hours, market_hours, volume_reaction
 
 # Ordered so the first matching category wins when text mentions more than
 # one (e.g. a "chip export ban" hits both Regulation and Technology - we
@@ -59,6 +59,9 @@ SESSION_TRADED_ASSETS = {"NVDA"}
 # Macro_Indicators rows; when a symbol lists more than one, their percent
 # changes are averaged (only across whichever have data at that moment).
 SECTOR_BENCHMARK = {"NVDA": ["SOX"], "BTC": ["ETH", "QQQ"]}
+# Whole-market yardstick for NVDA neighbour news (Market_Prices_Extended,
+# filled by app.collect_market_extended).
+MARKET_SYMBOL = "QQQ"
 
 # A move has to clear roughly this many standard deviations of the asset's
 # own normal noise to be treated as a real confirmation or contradiction of
@@ -87,6 +90,30 @@ def _move_threshold(symbol: str, horizon_hours: int) -> float:
     if stdev is None:
         return DEFAULT_MOVE_THRESHOLD
     return round(SIGNIFICANCE_Z * stdev, 3)
+
+# Which Market_Signals rows count as real news about the asset. Drops rows the
+# pipeline saved with no usable sentiment (NULL / the literal "undefined"), and
+# the Neutral + Low-importance ones: checked against Oct-Nov 2026 data, those
+# are almost entirely stories the classifier judged not to be about the asset
+# at all (other coins, general tech) that the feed filter let through.
+# Also drops rows listed in Hidden_Signals (sql/002_hidden_signals.sql): kept
+# in the database but not shown, e.g. off-topic Bitcoin rows from before the
+# n8n relevance filter.
+RELEVANT_SIGNAL_SQL = """
+    Sentiment IN ('Bullish', 'Bearish', 'Mixed', 'Neutral', 'Positive', 'Negative')
+    AND NOT (Sentiment = 'Neutral' AND Importance = 'Low')
+    AND ID NOT IN (SELECT Signal_ID FROM dbo.Hidden_Signals)
+"""
+
+_SENTIMENT_ALIASES = {"Positive": "Bullish", "Negative": "Bearish"}
+
+
+def normalize_sentiment(sentiment: Optional[str]) -> Optional[str]:
+    """A few signals were saved as Positive/Negative instead of the usual
+    Bullish/Bearish - same meaning, one vocabulary."""
+    cleaned = (sentiment or "").strip()
+    return _SENTIMENT_ALIASES.get(cleaned, cleaned) or None
+
 
 # Fetch_Prices.py records a price every ~10 minutes, but only while the PC is
 # on and the task is enabled. Across a hole in the price history the "nearest"
@@ -301,20 +328,111 @@ def _judge_market_move(symbol: str, move: list[dict]) -> dict:
     else:
         call, side = "Neutral", move
 
-    changes = [
-        e["Change_24h_Percent"] if e["Change_24h_Percent"] is not None else e["Change_1h_Percent"]
-        for e in move
-    ]
-    change = statistics.median(c for c in changes if c is not None)
     confidences = [e["Confidence"] for e in side if e["Confidence"] is not None]
+    confidence = statistics.mean(confidences) if confidences else None
+
+    # Important news pointed both ways while the market was closed and all of
+    # it landed on the same opening move (see _mark_mixed_closed_market_news).
+    if any(e.get("Closed_Market_Mixed") for e in move):
+        return {"Outcome": "Inconclusive", "Confidence": confidence}
+
+    # A day-long read that later big news landed inside can't be credited to
+    # this move (see _mark_later_news_overlap): judge on the clean first hour
+    # instead, or call it Inconclusive when even that hour isn't clean.
+    clean_day = [e for e in move if not e.get("Later_News_In_Day")]
+    if clean_day:
+        changes = [
+            e["Change_24h_Percent"] if e["Change_24h_Percent"] is not None else e["Change_1h_Percent"]
+            for e in clean_day
+        ]
+        horizon = 24
+    else:
+        changes = [e["Change_1h_Percent"] for e in move if not e.get("Later_News_In_Hour")]
+        horizon = 1
+    changes = [c for c in changes if c is not None]
+    if not changes:
+        return {"Outcome": "Inconclusive", "Confidence": confidence}
 
     return {
-        # The median above blends 24h and 1h reads (per-entry fallback), but
-        # 24h is the common case and the steadier one - judged against that
-        # horizon's threshold.
-        "Outcome": _judge_move(call, change, _move_threshold(symbol, 24)),
-        "Confidence": statistics.mean(confidences) if confidences else None,
+        # Blends 24h and 1h reads (per-entry fallback), but 24h is the common
+        # case and the steadier one - judged against that horizon's threshold.
+        "Outcome": _judge_move(call, statistics.median(changes), _move_threshold(symbol, horizon)),
+        "Confidence": confidence,
     }
+
+
+def _mark_later_news_overlap(symbol: str, entries: list[dict]) -> None:
+    """Event-study "clean window" rule. If a High-importance headline pointing
+    the other way, that clearly moved the price on its own, came out inside this headline's
+    measurement window, the window's move is no longer this headline's alone:
+      - later news inside the next trading day only -> judge on the first hour
+      - later news inside the first hour too        -> Inconclusive
+    E.g. a weekend headline measured from Monday 4:00 must not get credit or
+    blame for Monday 8:55's "CEO reinstated" jump."""
+    hour_threshold = _move_threshold(symbol, 1)
+    # Only news pointing the OTHER way counts: the same story re-reported by
+    # another outlet minutes later (same direction) isn't a rival cause.
+    movers = {"bullish": [], "bearish": []}
+    for e in entries:
+        direction = (e["Sentiment"] or "").lower()
+        if (
+            direction in movers
+            and e["Importance"] == "High"
+            and e["Change_1h_Percent"] is not None
+            and abs(e["Change_1h_Percent"]) >= hour_threshold
+        ):
+            movers[direction].append(datetime.datetime.fromisoformat(e["Measured_From"]))
+    for times in movers.values():
+        times.sort()
+    opposite = {"bullish": "bearish", "bearish": "bullish"}
+
+    for entry in entries:
+        start = datetime.datetime.fromisoformat(entry["Measured_From"])
+        day_end = entry.pop("_Day_Target")
+        rivals = movers.get(opposite.get((entry["Sentiment"] or "").lower()), [])
+        i = bisect.bisect_right(rivals, start)
+        if i >= len(rivals) or rivals[i] > day_end:
+            continue
+        entry["Later_News_In_Day"] = True
+        entry["Later_News_In_Hour"] = rivals[i] <= start + datetime.timedelta(hours=1)
+        if entry["Outcome"] in ("Confirmed", "Against Call", "Inconclusive"):
+            entry["Outcome"] = (
+                "Inconclusive"
+                if entry["Later_News_In_Hour"]
+                else _judge_move(entry["Sentiment"], entry["Change_1h_Percent"], hour_threshold)
+            )
+
+
+# News published at least this long before its measurement starts was waiting
+# for a closed market to open (overnight, weekend, holiday).
+DEFERRED_START_GAP = datetime.timedelta(minutes=15)
+
+
+def _mark_mixed_closed_market_news(symbol: str, entries: list[dict]) -> None:
+    """While NVDA's market is closed, every headline is measured from the same
+    next opening, so they all share one price jump. If important news in that
+    batch pointed BOTH ways, the jump can't be pinned on either side - e.g. a
+    weekend of bad headlines followed by Monday's "CEO reinstated" got marked
+    'Against Call' only because the good news won. Such batches are marked
+    Inconclusive, with the reason, instead of being scored."""
+    if symbol != "NVDA":
+        return  # Bitcoin trades around the clock; nothing waits for an open.
+
+    batches: dict[str, list[dict]] = {}
+    for e in entries:
+        start = datetime.datetime.fromisoformat(e["Measured_From"])
+        published = datetime.datetime.fromisoformat(e["Event_Time"])
+        if start - published >= DEFERRED_START_GAP:
+            batches.setdefault(e["Measured_From"], []).append(e)
+
+    for batch in batches.values():
+        important = {(e["Sentiment"] or "").lower() for e in batch if e["Importance"] == "High"}
+        if not {"bullish", "bearish"} <= important:
+            continue
+        for e in batch:
+            e["Closed_Market_Mixed"] = True
+            if e["Outcome"] in ("Confirmed", "Against Call"):
+                e["Outcome"] = "Inconclusive"
 
 
 def compute_track_record(symbol: str) -> dict:
@@ -363,16 +481,21 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
         """
         SELECT TOP (?) ID, Sentiment, Importance, Summary,
                Record_Time, Published_Time, Confidence, Analyst_Summary, Market_Narrative,
-               Short_Term_View, Long_Term_View, Source_URL, Source_Name, Article_Title
+               Short_Term_View, Long_Term_View, Source_URL, Source_Name, Article_Title,
+               News_Type, Story, Related_Company, Relation
         FROM dbo.Market_Signals
         WHERE Asset_Symbol = ?
+          AND {filter}
         ORDER BY COALESCE(Published_Time, Record_Time) DESC
-        """,
+        """.format(filter=RELEVANT_SIGNAL_SQL),
         (limit, symbol),
     )
 
     if not signals:
         return []
+
+    for signal in signals:
+        signal["Sentiment"] = normalize_sentiment(signal["Sentiment"])
 
     prices = db.fetch_all_raw(
         """
@@ -435,14 +558,31 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
             )
         )
 
-    entries = []
+    oldest_event = min(s["Published_Time"] or s["Record_Time"] for s in signals)
+    volume_history = volume_reaction.VolumeHistory(
+        symbol, volume_reaction.local_to_utc(oldest_event), symbol in SESSION_TRADED_ASSETS
+    )
 
-    for signal in signals:
-        # Measure from when the news actually came out. A signal can be saved
-        # hours after publication (feed delay, backlog of a new source), and by
-        # then the market has already reacted. Older signals have no publish
-        # time stored, so they fall back to when they were saved.
-        event_time: datetime.datetime = signal["Published_Time"] or signal["Record_Time"]
+    # Pre-market / after-hours prices, for NVDA news outside the regular session.
+    ext_series = ext_bench_series = None
+    if symbol in SESSION_TRADED_ASSETS:
+        ext_series = extended_hours.ExtendedSeries(symbol)
+        ext_bench_series = extended_hours.ExtendedSeries(extended_hours.BENCHMARK_SYMBOL)
+        if not ext_series.times or not ext_bench_series.times:
+            ext_series = None
+
+    # The whole market (QQQ, incl. pre-market / after-hours), for news about
+    # Nvidia's neighbours: against chip stocks, a rival's or supplier's news
+    # would cancel out, because those companies are part of the chip sector.
+    market_series = None
+    if symbol in SESSION_TRADED_ASSETS:
+        market_series = extended_hours.ExtendedSeries(MARKET_SYMBOL)
+        if not market_series.times:
+            market_series = None
+
+    def _regular_hours_measurement(event_time):
+        """The original measurement: regular-session / round-the-clock
+        prices from Market_Prices, benchmark from Macro_Indicators."""
         start, oldest_baseline, baseline_may_follow, targets = _measurement_plan(symbol, event_time)
         price_at_signal = price_before_or_at(start, oldest_baseline, baseline_may_follow)
 
@@ -487,6 +627,60 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
             if raw_change_24h is not None and bench_change_24h is not None:
                 change_24h = round(raw_change_24h - bench_change_24h, 2)
 
+        return (
+            start, targets, price_at_signal, horizon_prices, raw_change_1h, raw_change_24h,
+            change_1h, change_24h, bench_change_1h, bench_change_24h,
+        )
+
+    entries = []
+
+    for signal in signals:
+        # Measure from when the news actually came out. A signal can be saved
+        # hours after publication (feed delay, backlog of a new source), and by
+        # then the market has already reacted. Older signals have no publish
+        # time stored, so they fall back to when they were saved.
+        event_time: datetime.datetime = signal["Published_Time"] or signal["Record_Time"]
+
+        # NVDA news outside the regular session: measure with pre-market /
+        # after-hours prices where we have them (see extended_hours.py).
+        ext_plan = extended_hours.plan(ext_series, event_time) if ext_series else None
+        if ext_plan:
+            start, targets = ext_plan["start"], ext_plan["targets"]
+            own = extended_hours.measure(ext_series, ext_plan, now)
+            bench = extended_hours.measure(ext_bench_series, ext_plan, now)
+            price_at_signal = own["before"]
+            horizon_prices = {1: own[1], 24: own[24]}
+            raw_change_1h = _pct_change(price_at_signal, own[1])
+            raw_change_24h = _pct_change(price_at_signal, own[24])
+            bench_change_1h = _pct_change(bench["before"], bench[1])
+            bench_change_24h = _pct_change(bench["before"], bench[24])
+            change_1h, change_24h = raw_change_1h, raw_change_24h
+            if raw_change_1h is not None and bench_change_1h is not None:
+                change_1h = round(raw_change_1h - bench_change_1h, 2)
+            if raw_change_24h is not None and bench_change_24h is not None:
+                change_24h = round(raw_change_24h - bench_change_24h, 2)
+            entry_benchmark = extended_hours.BENCHMARK_SYMBOL
+            measured_session = ext_plan["session"]
+        else:
+            (
+                start, targets, price_at_signal, horizon_prices, raw_change_1h, raw_change_24h,
+                change_1h, change_24h, bench_change_1h, bench_change_24h,
+            ) = _regular_hours_measurement(event_time)
+            entry_benchmark = benchmark_symbol
+            measured_session = None
+
+        market_change_1h = market_change_24h = None
+        if market_series:
+            market_plan = ext_plan or {
+                "start": start,
+                "targets": targets,
+                "baseline_cutoff": start,
+                "baseline_max_age": extended_hours.MAX_GAP,
+            }
+            market = extended_hours.measure(market_series, market_plan, now)
+            market_change_1h = _pct_change(market["before"], market[1])
+            market_change_24h = _pct_change(market["before"], market[24])
+
         outcome = _classify_outcome(symbol, signal["Sentiment"], change_1h, change_24h)
         if outcome == "Too Early" and targets[1] <= now:
             # The hour has passed - the move can't be judged because prices
@@ -494,6 +688,12 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
             outcome = "No Price Data"
 
         headline = _derive_headline(signal["Article_Title"], signal["Summary"])
+
+        volume = (
+            volume_history.reaction(start)
+            if targets[1] <= now
+            else {"Volume_Ratio": None, "Buy_Share_Percent": None}
+        )
 
         entries.append(
             {
@@ -503,9 +703,15 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
                 "Source_URL": signal["Source_URL"],
                 "Event_Time": event_time.isoformat(),
                 "Measured_From": start.isoformat(),
-                "Category": classify_category(
+                # The signal AI's own label (from 2026-12-08); the keyword guess
+                # for older headlines.
+                "Category": _clean_str(signal["News_Type"]) or classify_category(
                     headline, signal["Summary"], signal["Analyst_Summary"], signal["Market_Narrative"]
                 ),
+                "Category_Source": "ai" if _clean_str(signal["News_Type"]) else "keywords",
+                "Story": _clean_str(signal["Story"]),
+                "Related_Company": _clean_str(signal["Related_Company"]),
+                "Relation": _clean_str(signal["Relation"]),
                 "Sentiment": signal["Sentiment"],
                 "Importance": signal["Importance"],
                 "Confidence": _to_float(signal["Confidence"]),
@@ -521,12 +727,35 @@ def build_news_impact(symbol: str, limit: int) -> list[dict]:
                 "Change_24h_Percent": change_24h,
                 "Raw_Change_1h_Percent": raw_change_1h,
                 "Raw_Change_24h_Percent": raw_change_24h,
-                "Benchmark_Symbol": benchmark_symbol if bench_change_1h is not None or bench_change_24h is not None else None,
+                "Benchmark_Symbol": entry_benchmark if bench_change_1h is not None or bench_change_24h is not None else None,
+                # "pre" / "post": measured in pre-market / after-hours trading from
+                # the moment the news came out; "closed": nothing was trading, so
+                # measured from the next pre-market start; None: regular method.
+                "Measured_Session": measured_session,
+                "_Day_Target": targets[24],
+                # NVDA only: the whole market over the same window, and how much
+                # more (or less) Nvidia moved than it - used for neighbour news.
+                "Market_Change_1h_Percent": market_change_1h,
+                "Market_Change_24h_Percent": market_change_24h,
+                "Change_vs_Market_1h_Percent": (
+                    round(raw_change_1h - market_change_1h, 2)
+                    if raw_change_1h is not None and market_change_1h is not None else None
+                ),
+                "Change_vs_Market_24h_Percent": (
+                    round(raw_change_24h - market_change_24h, 2)
+                    if raw_change_24h is not None and market_change_24h is not None else None
+                ),
                 "Benchmark_Change_1h_Percent": bench_change_1h,
                 "Benchmark_Change_24h_Percent": bench_change_24h,
                 "Outcome": outcome,
+                "Volume_Ratio": volume["Volume_Ratio"],
+                "Volume_Level": volume_reaction.volume_level(volume["Volume_Ratio"]),
+                "Buy_Share_Percent": volume["Buy_Share_Percent"],
             }
         )
+
+    _mark_later_news_overlap(symbol, entries)
+    _mark_mixed_closed_market_news(symbol, entries)
 
     return entries
 
@@ -604,6 +833,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
         SELECT TOP (?) ID, Market_Mood, Mood_Sentiment, Confidence, Record_Time
         FROM dbo.Market_Mood
         WHERE Asset_Symbol = ? AND Mood_Sentiment IS NOT NULL
+          AND Is_Excluded = 0 AND Market_Mood <> 'Parsing Failed'
         ORDER BY Record_Time DESC
         """,
         (limit, symbol),
@@ -669,10 +899,50 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
             )
         )
 
+    # Pre-market / after-hours prices (NVDA only), like the news: a
+    # mood written at 18:00 or on a Saturday is measured from its own moment
+    # or the next pre-market start, not lumped into the 9:30 opening jump.
+    ext_series = ext_bench_series = None
+    if symbol in SESSION_TRADED_ASSETS:
+        ext_series = extended_hours.ExtendedSeries(symbol)
+        ext_bench_series = extended_hours.ExtendedSeries(extended_hours.BENCHMARK_SYMBOL)
+        if not ext_series.times or not ext_bench_series.times:
+            ext_series = None
+
     entries = []
 
     for mood in moods:
         event_time: datetime.datetime = mood["Record_Time"]
+        ext_plan = extended_hours.plan(ext_series, event_time) if ext_series else None
+        if ext_plan:
+            start, targets = ext_plan["start"], ext_plan["targets"]
+            own = extended_hours.measure(ext_series, ext_plan, now)
+            price_at_signal = own["before"]
+            horizon_prices = {1: own[1], 24: own[24]}
+            change_1h = _pct_change(price_at_signal, own[1])
+            change_24h = _pct_change(price_at_signal, own[24])
+            outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h)
+            if outcome == "Too Early" and targets[1] <= now:
+                outcome = "No Price Data"
+            entries.append(
+                {
+                    "Mood_ID": mood["ID"],
+                    "Market_Mood": mood["Market_Mood"],
+                    "Event_Time": event_time.isoformat(),
+                    "Measured_From": start.isoformat(),
+                    "Measured_Session": ext_plan["session"],
+                    "Sentiment": mood["Mood_Sentiment"],
+                    "Confidence": _to_float(mood["Confidence"]),
+                    "Price_At_Signal": price_at_signal,
+                    "Price_1h_After": horizon_prices.get(1),
+                    "Price_24h_After": horizon_prices.get(24),
+                    "Change_1h_Percent": change_1h,
+                    "Change_24h_Percent": change_24h,
+                    "Outcome": outcome,
+                }
+            )
+            continue
+
         start, oldest_baseline, baseline_may_follow, targets = _measurement_plan(symbol, event_time)
         price_at_signal = price_before_or_at(start, oldest_baseline, baseline_may_follow)
 
@@ -684,31 +954,10 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
         raw_change_1h = _pct_change(price_at_signal, horizon_prices.get(1))
         raw_change_24h = _pct_change(price_at_signal, horizon_prices.get(24))
 
+        # A mood is a forecast about the price itself ("which way from here?"),
+        # so it is judged on the real price move - not benchmark-adjusted like
+        # a single headline, where the goal is to isolate that one story.
         change_1h, change_24h = raw_change_1h, raw_change_24h
-        bench_change_1h = bench_change_24h = None
-        if bench_lookups:
-            changes_1h, changes_24h = [], []
-            for bench_before_or_at, bench_nearest in bench_lookups:
-                bench_at_signal = bench_before_or_at(start, oldest_baseline, baseline_may_follow)
-                bench_horizon = {
-                    hours: bench_nearest(target) if target <= now else None
-                    for hours, target in targets.items()
-                }
-                c1 = _pct_change(bench_at_signal, bench_horizon.get(1))
-                c24 = _pct_change(bench_at_signal, bench_horizon.get(24))
-                if c1 is not None:
-                    changes_1h.append(c1)
-                if c24 is not None:
-                    changes_24h.append(c24)
-
-            if changes_1h:
-                bench_change_1h = sum(changes_1h) / len(changes_1h)
-            if changes_24h:
-                bench_change_24h = sum(changes_24h) / len(changes_24h)
-            if raw_change_1h is not None and bench_change_1h is not None:
-                change_1h = round(raw_change_1h - bench_change_1h, 2)
-            if raw_change_24h is not None and bench_change_24h is not None:
-                change_24h = round(raw_change_24h - bench_change_24h, 2)
 
         outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h)
         if outcome == "Too Early" and targets[1] <= now:
@@ -720,6 +969,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
                 "Market_Mood": mood["Market_Mood"],
                 "Event_Time": event_time.isoformat(),
                 "Measured_From": start.isoformat(),
+                "Measured_Session": None,
                 "Sentiment": mood["Mood_Sentiment"],
                 "Confidence": _to_float(mood["Confidence"]),
                 "Price_At_Signal": price_at_signal,
@@ -734,6 +984,30 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
     return entries
 
 
+# Moods are written every hour; consecutive ones with the same call overlap
+# almost entirely (each looks a day ahead). Counting each separately let one
+# price swing count 5 times. A run of same-direction moods whose start lies
+# within this span of the run's first one is one forecast.
+MOOD_FORECAST_SPAN = datetime.timedelta(hours=24)
+
+
+def _group_mood_forecasts(entries: list[dict]) -> list[list[dict]]:
+    resolved = sorted(
+        (e for e in entries if e["Outcome"] in ("Confirmed", "Against Call", "Inconclusive")),
+        key=lambda e: e["Measured_From"],
+    )
+    runs = []
+    run_start = run_call = None
+    for entry in resolved:
+        start = datetime.datetime.fromisoformat(entry["Measured_From"])
+        call = (entry["Sentiment"] or "").lower()
+        if run_start is None or call != run_call or start - run_start > MOOD_FORECAST_SPAN:
+            runs.append([])
+            run_start, run_call = start, call
+        runs[-1].append(entry)
+    return runs
+
+
 def compute_mood_track_record(symbol: str) -> dict:
     """Same aggregation as compute_track_record, but for the overall market
     mood snapshot's own Mood_Sentiment + Mood_Confidence rather than
@@ -743,7 +1017,7 @@ def compute_mood_track_record(symbol: str) -> dict:
     entries = build_mood_impact(symbol, limit=100000)
 
     pending = Counter(e["Outcome"] for e in entries if e["Outcome"] in ("Too Early", "No Price Data"))
-    moves = [_judge_market_move(symbol, move) for move in _group_into_market_moves(entries)]
+    moves = [_judge_market_move(symbol, move) for move in _group_mood_forecasts(entries)]
     counts = Counter(move["Outcome"] for move in moves)
 
     resolved = len(moves)
