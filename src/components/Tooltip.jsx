@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 // How far the bubble must stay from the screen edge, in px.
@@ -36,6 +36,24 @@ export default function Tooltip({ text, children, block = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [style && style.left, style && style.top]);
 
+  // Phones have no hover: a tap opens the explanation, and a tap anywhere
+  // else or scrolling closes it (a fixed bubble would otherwise float away
+  // from its word while the page scrolls).
+  const isOpen = style !== null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnOutside = (event) => {
+      if (triggerRef.current && !triggerRef.current.contains(event.target)) setStyle(null);
+    };
+    const close = () => setStyle(null);
+    document.addEventListener("pointerdown", closeOnOutside);
+    window.addEventListener("scroll", close, { passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      window.removeEventListener("scroll", close);
+    };
+  }, [isOpen]);
+
   if (!text) {
     return children;
   }
@@ -51,12 +69,21 @@ export default function Tooltip({ text, children, block = false }) {
 
   const hide = () => setStyle(null);
 
+  // Mouse: hover. Touch and pen: tap to toggle. Pointer events (not mouse
+  // events) so the fake mouse events phones send after a tap are ignored.
+  const onPointerEnter = (event) => event.pointerType === "mouse" && show();
+  const onPointerLeave = (event) => event.pointerType === "mouse" && hide();
+  const onPointerUp = (event) => {
+    if (event.pointerType !== "mouse") (isOpen ? hide : show)();
+  };
+
   return (
     <span
       ref={triggerRef}
       className={`tooltip-trigger${block ? " tooltip-trigger--block" : ""}`}
-      onMouseEnter={show}
-      onMouseLeave={hide}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onPointerUp={onPointerUp}
       onFocus={show}
       onBlur={hide}
     >
