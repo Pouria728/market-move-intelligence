@@ -147,15 +147,29 @@ function formatEventDateTime(value) {
   }).format(new Date(timestamp));
 }
 
+// A period after these is not the end of a sentence ("U.S. rules", "Dec. 11").
+const NOT_A_SENTENCE_END = /\b(?:U\.S|U\.K|E\.U|Inc|Corp|Co|Ltd|Mr|Ms|Dr|St|vs|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\.$/i;
+
+// One bullet per sentence. Splitting on commas too used to cut dates and
+// lists in half ("...on Fri" / "Dec 11.").
 function splitTextToPoints(text, maxItems = 4) {
   if (!text) {
     return [];
   }
 
-  return String(text)
-    .replace(/\s+/g, " ")
-    .split(/(?:\.\s+|;\s+|\|\s+|,\s+(?=[A-Z0-9]))/)
-    .map((item) => item.trim())
+  const pieces = String(text).replace(/\s+/g, " ").trim().split(/(?<=[.;|])\s+/);
+  const sentences = [];
+  pieces.forEach((piece) => {
+    const previous = sentences[sentences.length - 1];
+    if (previous && (NOT_A_SENTENCE_END.test(previous) || /^[a-z]/.test(piece))) {
+      sentences[sentences.length - 1] = `${previous} ${piece}`;
+    } else {
+      sentences.push(piece);
+    }
+  });
+
+  return sentences
+    .map((item) => item.replace(/[;|]$/, "").trim())
     .filter(Boolean)
     .slice(0, maxItems);
 }
