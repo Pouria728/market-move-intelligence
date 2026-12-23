@@ -1625,11 +1625,13 @@ body::before {
 
 .impact-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
 .weekly-highlights {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 18px 20px;
   border-radius: var(--radius-card);
@@ -1660,6 +1662,7 @@ body::before {
 
 .weekly-highlights__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -1685,6 +1688,7 @@ body::before {
 }
 
 .weekly-highlights__row {
+  min-width: 0;
   display: flex;
   align-items: flex-start;
   gap: 16px;
@@ -1793,6 +1797,7 @@ body::before {
 
 .track-record {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 18px 20px;
   border-radius: var(--radius-card);
@@ -1802,11 +1807,16 @@ body::before {
 }
 
 .track-record__header {
+  min-width: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.track-record__header > div {
+  min-width: 0;
 }
 
 .track-record__eyebrow {
@@ -1834,7 +1844,6 @@ body::before {
 .track-record__sample {
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
 }
 
 .track-record__subline {
@@ -4009,6 +4018,11 @@ body::before {
   line-height: 1.6;
 }
 
+.news-types__table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .news-types__table {
   width: 100%;
   border-collapse: collapse;
@@ -4872,6 +4886,13 @@ body::before {
   color: inherit;
 }
 
+/* Lets the results table scroll sideways on a phone instead of pushing the
+   whole page wider than the screen. */
+.business__table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .business__table {
   width: 100%;
   border-collapse: collapse;
@@ -5093,3 +5114,4 @@ body::before {
   color: var(--muted-strong);
   font-size: 12px;
 }
+

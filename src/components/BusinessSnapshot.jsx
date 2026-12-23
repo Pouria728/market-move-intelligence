@@ -128,41 +128,43 @@ export default function BusinessSnapshot({ asset }) {
         </p>
       </div>
 
-      <table className="business__table">
-        <thead>
-          <tr>
-            <th scope="col">Quarter</th>
-            <th scope="col">Sales</th>
-            <th scope="col">vs a year ago</th>
-            <th scope="col">Profit kept</th>
-            {hasForecasts ? <th scope="col">vs own forecast</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {data.quarters.map((q) => (
-            <tr key={q.end}>
-              <th scope="row">
-                {q.label.replace(" fiscal ", " FY")}
-                <span className="business__end">to {endDate(q.end)}</span>
-              </th>
-              <td>{shortBillions(q.revenue)}</td>
-              <td className={q.growthYearPercent > 0 ? "positive" : q.growthYearPercent < 0 ? "negative" : ""}>
-                {q.growthYearPercent === null ? "—" : `${q.growthYearPercent > 0 ? "+" : ""}${Math.round(q.growthYearPercent)}%`}
-              </td>
-              <td>{q.netMarginPercent === null ? "—" : `${Math.round(q.netMarginPercent)}%`}</td>
-              {hasForecasts ? (
-                <td
-                  title={q.forecast ? `Forecast: ${shortBillions(q.forecast.revenue)} ± ${q.forecast.plusMinusPercent}%` : "No forecast on record"}
-                >
-                  {q.versusForecast
-                    ? `${q.versusForecast.differencePercent > 0 ? "+" : ""}${q.versusForecast.differencePercent.toFixed(1)}%`
-                    : "—"}
-                </td>
-              ) : null}
+      <div className="business__table-wrap">
+        <table className="business__table">
+          <thead>
+            <tr>
+              <th scope="col">Quarter</th>
+              <th scope="col">Sales</th>
+              <th scope="col">vs a year ago</th>
+              <th scope="col">Profit kept</th>
+              {hasForecasts ? <th scope="col">vs own forecast</th> : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.quarters.map((q) => (
+              <tr key={q.end}>
+                <th scope="row">
+                  {q.label.replace(" fiscal ", " FY")}
+                  <span className="business__end">to {endDate(q.end)}</span>
+                </th>
+                <td>{shortBillions(q.revenue)}</td>
+                <td className={q.growthYearPercent > 0 ? "positive" : q.growthYearPercent < 0 ? "negative" : ""}>
+                  {q.growthYearPercent === null ? "—" : `${q.growthYearPercent > 0 ? "+" : ""}${Math.round(q.growthYearPercent)}%`}
+                </td>
+                <td>{q.netMarginPercent === null ? "—" : `${Math.round(q.netMarginPercent)}%`}</td>
+                {hasForecasts ? (
+                  <td
+                    title={q.forecast ? `Forecast: ${shortBillions(q.forecast.revenue)} ± ${q.forecast.plusMinusPercent}%` : "No forecast on record"}
+                  >
+                    {q.versusForecast
+                      ? `${q.versusForecast.differencePercent > 0 ? "+" : ""}${q.versusForecast.differencePercent.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
