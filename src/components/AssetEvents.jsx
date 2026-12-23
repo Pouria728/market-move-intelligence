@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getUpcomingEvents } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Coming up, inside each asset's card: the next scheduled events that tend to
 // move this asset (Fed decisions, inflation / jobs / spending reports, and
@@ -77,6 +78,8 @@ export default function AssetEvents({ symbol, name }) {
   const [openKey, setOpenKey] = useState(null);
   const [now, setNow] = useState(() => Date.now());
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     loadEvents()
@@ -90,14 +93,14 @@ export default function AssetEvents({ symbol, name }) {
       })
       .catch((error) => {
         console.error("Upcoming events API error:", error);
-        if (isMounted) setEvents(null);
+        if (isMounted) setEvents((shown) => (shown === undefined ? null : shown));
       });
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => {
       isMounted = false;
       window.clearInterval(timer);
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
 
   if (!events || events.length === 0) {
     return null;

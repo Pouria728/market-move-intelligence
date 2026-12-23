@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import NewsImpactHistory from "./NewsImpactHistory";
 import { getNewsHistory } from "../api/dashboardApi";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 /**
  * Its own page for the headline history, one click from the header - so
@@ -14,6 +15,8 @@ export default function NewsHistoryPage({ assets, assetId, onAssetChange }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const refreshKey = useRefreshKey();
+  const loadedFor = useRef(null);
 
   useEffect(() => {
     if (!asset) {
@@ -21,7 +24,11 @@ export default function NewsHistoryPage({ assets, assetId, onAssetChange }) {
     }
 
     let isMounted = true;
-    setIsLoading(true);
+    // Skeleton only for a new asset; a background refresh swaps the data in place.
+    if (loadedFor.current !== asset.symbol) {
+      setIsLoading(true);
+      loadedFor.current = asset.symbol;
+    }
     setError(null);
 
     getNewsHistory(asset.symbol)
@@ -45,7 +52,7 @@ export default function NewsHistoryPage({ assets, assetId, onAssetChange }) {
     return () => {
       isMounted = false;
     };
-  }, [asset?.symbol, attempt]);
+  }, [asset?.symbol, attempt, refreshKey]);
 
   if (!asset) {
     return null;

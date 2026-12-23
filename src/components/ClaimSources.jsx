@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getClaimSources } from "../api/dashboardApi";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Where did the AI get that? Links each claim in the latest AI summary to the
 // headline it most likely came from (backend claim_sources.py). A claim with
@@ -7,27 +8,30 @@ import { getClaimSources } from "../api/dashboardApi";
 
 const pending = {};
 
-function load(symbol) {
-  if (!pending[symbol]) {
-    pending[symbol] = getClaimSources(symbol).catch((error) => {
-      delete pending[symbol];
+// Shared by every claim on the page; one request per asset per refresh.
+function load(symbol, refreshKey) {
+  const key = `${symbol}:${refreshKey}`;
+  if (!pending[key]) {
+    pending[key] = getClaimSources(symbol).catch((error) => {
+      delete pending[key];
       throw error;
     });
   }
-  return pending[symbol];
+  return pending[key];
 }
 
 export function useClaimSources(symbol) {
   const [data, setData] = useState(null);
+  const refreshKey = useRefreshKey();
   useEffect(() => {
     let isMounted = true;
-    load(symbol)
+    load(symbol, refreshKey)
       .then((d) => isMounted && setData(d))
       .catch((error) => console.error("Claim sources API error:", error));
     return () => {
       isMounted = false;
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
   return data;
 }
 

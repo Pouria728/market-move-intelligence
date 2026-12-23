@@ -117,6 +117,7 @@ News sources (RSS feeds)          Live prices + macro data
 - Full news-impact history: every headline, its real 1h/24h price reaction, and whether the AI's call was confirmed, went against it, or was inconclusive
 - "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded; each one a different stretch of prices, so one big day is never listed twice
 - "What happened to what we said to watch": each new AI summary reports on the previous one's watch items (good sign, bad sign, mixed, or no news yet) and names the headline; the site shows it only if that headline really exists in the feed, with the price move measured since the item was first raised
+- The page keeps itself current: every part re-fetches every 5 minutes and when you come back to the tab, plus a Refresh button (30-second wait between presses) - new data is swapped in place, so nothing flashes, jumps or loses its scroll position
 - A "How we measure" page: the whole method in plain words - three prices per headline, taking the market out, when a move counts, the three verdicts, counting fairly, grading the AI, and the limits - with every number on it read live from the code and data
 - "Check it yourself" on every judged headline: the price before and after, what its peers did over the same window, the difference, the size a move needs to count, and the call it was compared with - every verdict can be redone by hand
 - An AI track record with an honest confidence-calibration check (is the AI's stated confidence actually predictive?)

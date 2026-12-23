@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getMethod } from "../api/dashboardApi";
 import { oneIn } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 /**
  * "How we measure" - the whole method in plain words, for a reader who has
@@ -47,6 +48,8 @@ export default function MethodPage({ onOpenNews }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getMethod()
@@ -58,7 +61,7 @@ export default function MethodPage({ onOpenNews }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   const btc = data?.Assets.find((a) => a.Symbol === "BTC");
   const nvda = data?.Assets.find((a) => a.Symbol === "NVDA");

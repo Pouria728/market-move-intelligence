@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
 import { baselineSentence, headlineTakeaway, outcomeMeta, todayCheckSentences } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Below this many clear-cut calls a percentage swings too much on one
 // result to be worth quoting on its own, so the sentence says so.
@@ -43,17 +44,22 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
   const takeaway = topHighlight ? headlineTakeaway(topHighlight, asset.name) : null;
   const mood = moodSentence(asset.moodTrackRecord);
   const [check, setCheck] = useState(null);
+  const refreshKey = useRefreshKey();
+  const checkFor = useRef(asset.symbol);
 
   useEffect(() => {
     let isMounted = true;
-    setCheck(null);
+    if (checkFor.current !== asset.symbol) {
+      setCheck(null);
+      checkFor.current = asset.symbol;
+    }
     getTodayCheck(asset.symbol)
       .then((result) => isMounted && setCheck(result))
       .catch((error) => console.error("Today check API error:", error));
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol]);
+  }, [asset.symbol, refreshKey]);
   const checkText = check ? todayCheckSentences(check, asset.name) : null;
 
   return (

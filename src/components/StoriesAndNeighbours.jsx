@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Explain from "./Explain";
 import { getNeighbours, getNvidiaToBitcoin, getStories } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Two narrative blocks in one panel, same look as the sections below:
 //  - Ongoing stories: the sagas running through the news, counted from the
@@ -262,23 +263,31 @@ export default function StoriesAndNeighbours({ asset }) {
   const hasNeighbours = asset.symbol === "NVDA";
   const hasSpillover = asset.symbol === "BTC";
 
+  const refreshKey = useRefreshKey();
+  const loadedFor = useRef(asset.symbol);
+
   useEffect(() => {
     let isMounted = true;
-    setStories(undefined);
-    setNeighbours(undefined);
-    setSpill(undefined);
+    // Clear only for a different asset; a background refresh keeps the
+    // panel on screen until the new data arrives.
+    if (loadedFor.current !== asset.symbol) {
+      setStories(undefined);
+      setNeighbours(undefined);
+      setSpill(undefined);
+      loadedFor.current = asset.symbol;
+    }
     getStories(asset.symbol)
       .then((result) => isMounted && setStories(result))
       .catch((error) => {
         console.error("Stories API error:", error);
-        if (isMounted) setStories(null);
+        if (isMounted) setStories((shown) => (shown === undefined ? null : shown));
       });
     if (hasNeighbours) {
       getNeighbours(asset.symbol)
         .then((result) => isMounted && setNeighbours(result))
         .catch((error) => {
           console.error("Neighbours API error:", error);
-          if (isMounted) setNeighbours(null);
+          if (isMounted) setNeighbours((shown) => (shown === undefined ? null : shown));
         });
     }
     if (hasSpillover) {
@@ -286,13 +295,13 @@ export default function StoriesAndNeighbours({ asset }) {
         .then((result) => isMounted && setSpill(result))
         .catch((error) => {
           console.error("Spillover API error:", error);
-          if (isMounted) setSpill(null);
+          if (isMounted) setSpill((shown) => (shown === undefined ? null : shown));
         });
     }
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol, hasNeighbours, hasSpillover]);
+  }, [asset.symbol, hasNeighbours, hasSpillover, refreshKey]);
 
   const showNeighbours = (hasNeighbours && neighbours !== null) || (hasSpillover && spill !== null);
   if (stories === null && !showNeighbours) {

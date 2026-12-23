@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
 import { todayCheckSentences } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 /**
  * Card footer: today's main kind of news, checked against what that kind of
@@ -12,6 +13,8 @@ import { todayCheckSentences } from "../utils/impactFormat";
 export default function DataSays({ asset }) {
   const [check, setCheck] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getTodayCheck(asset.symbol)
@@ -20,7 +23,7 @@ export default function DataSays({ asset }) {
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol]);
+  }, [asset.symbol, refreshKey]);
 
   const sentences = todayCheckSentences(check, asset.name, { short: true });
   if (!sentences) return null;

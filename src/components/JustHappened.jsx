@@ -3,6 +3,7 @@ import Explain from "./Explain";
 import { getJustHappened } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
 import { changeDirection } from "../utils/changeDirection";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Just happened, inside each asset's card above "Coming up": scheduled events
 // of the last two days (Fed decision, inflation report...). One line each with
@@ -43,6 +44,8 @@ export default function JustHappened({ symbol, name }) {
   const [events, setEvents] = useState([]);
   const [openKey, setOpenKey] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getJustHappened(symbol)
@@ -53,7 +56,7 @@ export default function JustHappened({ symbol, name }) {
     return () => {
       isMounted = false;
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
 
   if (events.length === 0) {
     return null;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import AboutPanel from "./components/AboutPanel";
 import AssetCard from "./components/AssetCard";
 import AtAGlance from "./components/AtAGlance";
@@ -6,10 +6,17 @@ import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
 import MethodPage from "./components/MethodPage";
+import RefreshButton from "./components/RefreshButton";
+import { RefreshContext } from "./hooks/useRefresh";
 import useMacroSnapshot from "./hooks/useMacroSnapshot";
 import { getAssetDetail, getOverviewAssets } from "./api/dashboardApi";
 import { markVisited } from "./utils/lastVisit";
 import { dismissBootScreen } from "./utils/bootScreen";
+
+// Prices are saved every few minutes; an open page follows along on its own.
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
+// Coming back to the tab after a while fetches at once instead of waiting.
+const VISIBLE_REFRESH_MS = 2 * 60 * 1000;
 
 function BrandMark() {
   return (
@@ -62,6 +69,31 @@ export default function App() {
   // Which asset the News history page is showing; null = not on that page.
   const [newsAssetId, setNewsAssetId] = useState(null);
   const [showMethod, setShowMethod] = useState(false);
+  // Goes up whenever the page should fetch fresh data: every few minutes,
+  // on coming back to the tab, or on the Refresh button. Everything that
+  // fetches lists it as a dependency and swaps new data in without a flash.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const lastRefresh = useRef(Date.now());
+  const detailLoadedFor = useRef(null);
+
+  function refresh() {
+    lastRefresh.current = Date.now();
+    setRefreshKey((key) => key + 1);
+  }
+
+  useEffect(() => {
+    const id = setInterval(refresh, AUTO_REFRESH_MS);
+    function onVisible() {
+      if (document.visibilityState === "visible" && Date.now() - lastRefresh.current > VISIBLE_REFRESH_MS) {
+        refresh();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -88,9 +120,11 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
+    const isRefresh = refreshKey > 0;
+
     async function loadOverview() {
       try {
-        setOverviewLoading(true);
+        if (!isRefresh) setOverviewLoading(true);
         setOverviewError(null);
 
         const overviewAssets = await getOverviewAssets();
@@ -101,14 +135,15 @@ export default function App() {
       } catch (error) {
         console.error("Overview API error:", error);
 
-        if (isMounted) {
+        // A failed background refresh keeps the page as it was.
+        if (isMounted && !isRefresh) {
           setOverviewError("Could not load dashboard overview data.");
         }
       } finally {
         // Only the request that is still current may lift the boot screen -
         // a discarded one (StrictMode's double mount, an unmount) finishing
         // first would otherwise reveal an empty page while data is in flight.
-        if (isMounted) {
+        if (isMounted && !isRefresh) {
           setOverviewLoading(false);
           dismissBootScreen().then(() => {
             if (isMounted) {
@@ -124,28 +159,34 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   useEffect(() => {
     if (!selectedAssetId) {
       setSelectedAssetDetail(null);
       setDetailError(null);
       setDetailLoading(false);
+      detailLoadedFor.current = null;
       return;
     }
 
     let isMounted = true;
+    // Same asset again = a background refresh: keep the page, swap the data.
+    const isRefresh = detailLoadedFor.current === selectedAssetId;
 
     async function loadAssetDetail() {
       try {
-        setDetailLoading(true);
+        if (!isRefresh) {
+          setDetailLoading(true);
+          setSelectedAssetDetail(null);
+        }
         setDetailError(null);
-        setSelectedAssetDetail(null);
 
         const detail = await getAssetDetail(selectedAssetId);
 
         if (isMounted) {
           setSelectedAssetDetail(detail);
+          detailLoadedFor.current = selectedAssetId;
         }
       } catch (error) {
         console.error("Asset detail API error:", error);
@@ -165,7 +206,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [selectedAssetId]);
+  }, [selectedAssetId, refreshKey]);
 
   function handleBackToOverview() {
     setSelectedAssetId(null);
@@ -197,6 +238,7 @@ export default function App() {
   }
 
   return (
+    <RefreshContext.Provider value={refreshKey}>
     <div className={`app${isReady ? " is-ready" : ""}`}>
       {/* Slow-breathing light behind the whole page - the same violet / blue
           / cyan as the boot screen, turned right down so it never competes
@@ -258,6 +300,7 @@ export default function App() {
         <div className="header-actions">
           <AboutPanel />
           <DataFreshnessBadge assets={assets} />
+          <RefreshButton onRefresh={refresh} />
         </div>
       </header>
 
@@ -335,5 +378,6 @@ export default function App() {
         ) : null}
       </main>
     </div>
+    </RefreshContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getWeekBreakdown } from "../api/dashboardApi";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // This week's move in layers (asset detail page): the whole stock market,
 // the asset's group beyond the market, and the asset's own move beyond its
@@ -37,6 +38,8 @@ function verdict(d) {
 export default function WeekBreakdown({ asset }) {
   const [data, setData] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getWeekBreakdown(asset.symbol)
@@ -45,7 +48,7 @@ export default function WeekBreakdown({ asset }) {
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol]);
+  }, [asset.symbol, refreshKey]);
 
   if (!data || !data.available) {
     return null;

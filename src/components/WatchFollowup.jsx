@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { getWatchFollowup } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
 import { changeClass } from "../utils/changeDirection";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // "We said to watch X - here's what happened." The AI's own reading of each
 // earlier watch item (good sign / bad sign / mixed), shown only with the real
@@ -21,6 +22,8 @@ function shortDate(iso) {
 export default function WatchFollowup({ symbol, assetName }) {
   const [data, setData] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getWatchFollowup(symbol)
@@ -29,7 +32,7 @@ export default function WatchFollowup({ symbol, assetName }) {
     return () => {
       isMounted = false;
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
 
   if (!data) return null;
 

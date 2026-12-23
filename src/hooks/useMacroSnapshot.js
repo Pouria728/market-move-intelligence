@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMacroSnapshot } from "../api/dashboardApi";
+import { useRefreshKey } from "./useRefresh";
 
 // Unlike usePriceStats, there's no overview payload to fall back to here -
 // macro context isn't part of any per-asset endpoint, so every window
@@ -8,10 +9,12 @@ export default function useMacroSnapshot(hours) {
   const [rows, setRows] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
+    // A background refresh keeps the rows on screen ("loading" only first time).
+    setIsLoading((wasLoading) => wasLoading);
 
     getMacroSnapshot(hours)
       .then((result) => {
@@ -34,7 +37,7 @@ export default function useMacroSnapshot(hours) {
     return () => {
       cancelled = true;
     };
-  }, [hours]);
+  }, [hours, refreshKey]);
 
   return { rows, isLoading, hasError };
 }

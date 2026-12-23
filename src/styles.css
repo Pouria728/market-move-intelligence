@@ -4783,10 +4783,12 @@ body::before {
     height: 32px;
   }
 
+  /* Wraps onto a second line instead of scrolling sideways: with a hidden
+     scrollbar, the last tab ("How we measure") was cut off and easy to miss. */
   .main-nav {
-    gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 2px 14px;
   }
 
   .main-nav button {
@@ -5416,4 +5418,58 @@ body::before {
 
 .watch-followup__evidence a {
   color: var(--text);
+}
+
+/* Refresh button (RefreshButton.jsx) - same pill as "How to read this". */
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: rgba(13, 21, 37, 0.66);
+  color: var(--muted-strong);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.25s var(--ease-premium), color 0.25s var(--ease-premium);
+}
+
+.refresh-button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.refresh-button__icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.refresh-button.is-cooling {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.refresh-button.is-cooling .refresh-button__icon {
+  animation: refresh-spin 0.8s var(--ease-premium) 1;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.refresh-button__label {
+  min-width: 3.2em;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-button.is-cooling .refresh-button__icon {
+    animation: none;
+  }
 }

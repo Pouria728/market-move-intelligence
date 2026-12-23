@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getAlignment } from "../api/dashboardApi";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 /**
  * One line on the card when the news, the crowd's mood and the money point
@@ -12,6 +13,8 @@ import { getAlignment } from "../api/dashboardApi";
 export default function Contradiction({ symbol }) {
   const [alignment, setAlignment] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let isMounted = true;
     getAlignment(symbol)
@@ -20,7 +23,7 @@ export default function Contradiction({ symbol }) {
     return () => {
       isMounted = false;
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
 
   if (alignment?.kind !== "mismatch" || !alignment.why) return null;
 

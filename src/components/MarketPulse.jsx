@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Explain from "./Explain";
 import { getAlignment, getCrowdMood, getMoneyFlow } from "../api/dashboardApi";
 import FearGreedMeter from "./FearGreedMeter";
 import { ActivityMeter, FALL_COLOR, MiniTable, RISE_COLOR, SplitBar } from "./PulseVisuals";
 import { fearGreedText, moneyFlowText, spanText, stocktwitsText } from "../utils/pulseFormat";
 import { formatPercent } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Every card follows the same pattern - one plain sentence, one small
 // visual, a short table with the numbers behind it, then a note on the
@@ -204,23 +205,31 @@ export default function MarketPulse({ asset }) {
   const [crowd, setCrowd] = useState(undefined);
   const [alignment, setAlignment] = useState(null);
 
+  const refreshKey = useRefreshKey();
+  const loadedFor = useRef(asset.symbol);
+
   useEffect(() => {
     let isMounted = true;
-    setFlow(undefined);
-    setCrowd(undefined);
-    setAlignment(null);
+    // Clear only for a different asset; a background refresh keeps the
+    // current cards on screen until the new numbers arrive.
+    if (loadedFor.current !== asset.symbol) {
+      setFlow(undefined);
+      setCrowd(undefined);
+      setAlignment(null);
+      loadedFor.current = asset.symbol;
+    }
 
     getMoneyFlow(asset.symbol)
       .then((result) => isMounted && setFlow(result))
       .catch((error) => {
         console.error("Money flow API error:", error);
-        if (isMounted) setFlow(null);
+        if (isMounted) setFlow((shown) => (shown === undefined ? null : shown));
       });
     getCrowdMood(asset.symbol)
       .then((result) => isMounted && setCrowd(result))
       .catch((error) => {
         console.error("Crowd mood API error:", error);
-        if (isMounted) setCrowd(null);
+        if (isMounted) setCrowd((shown) => (shown === undefined ? null : shown));
       });
     // Optional extra line: if it fails, the cards above still stand on their own.
     getAlignment(asset.symbol)
@@ -230,7 +239,7 @@ export default function MarketPulse({ asset }) {
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol]);
+  }, [asset.symbol, refreshKey]);
 
   // BTC has the crypto Fear & Greed index as well; stocks don't have a
   // free equivalent, so NVDA shows two cards.

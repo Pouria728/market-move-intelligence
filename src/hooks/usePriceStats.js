@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getPriceStats } from "../api/dashboardApi";
+import { useRefreshKey } from "./useRefresh";
 
 export const PRICE_RANGE_OPTIONS = [
   { hours: 24, label: "24H" },
@@ -14,6 +15,7 @@ export default function usePriceStats(symbol, fallbackStats) {
   const [hours, setHours] = useState(24);
   const [fetchedStats, setFetchedStats] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     if (hours === 24) {
@@ -44,7 +46,7 @@ export default function usePriceStats(symbol, fallbackStats) {
     return () => {
       cancelled = true;
     };
-  }, [symbol, hours]);
+  }, [symbol, hours, refreshKey]);
 
   return {
     hours,

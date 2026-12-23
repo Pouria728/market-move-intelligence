@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import Explain from "./Explain";
 import { getFundamentals } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // The business behind the price (NVDA detail page): the latest reported
 // quarter in plain sentences, the company's own forecast for the next one
@@ -83,6 +84,8 @@ function reactionSentence(r) {
 export default function BusinessSnapshot({ asset }) {
   const [data, setData] = useState(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     if (asset.symbol !== "NVDA") return undefined;
     let isMounted = true;
@@ -92,7 +95,7 @@ export default function BusinessSnapshot({ asset }) {
     return () => {
       isMounted = false;
     };
-  }, [asset.symbol]);
+  }, [asset.symbol, refreshKey]);
 
   if (asset.symbol !== "NVDA" || !data || !data.quarters || data.quarters.length === 0) {
     return null;

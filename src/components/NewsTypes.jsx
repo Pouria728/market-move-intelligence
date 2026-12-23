@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getNewsTypes } from "../api/dashboardApi";
+import { useRefreshKey } from "../hooks/useRefresh";
 
 // Which kinds of news have really moved this asset - measured from every
 // headline on record (backend news_types.py). One plain sentence first,
@@ -27,17 +28,22 @@ export function newsTypesSentence(data, assetName) {
 
 export default function NewsTypes({ symbol, assetName, onShowKind }) {
   const [data, setData] = useState(null);
+  const refreshKey = useRefreshKey();
+  const loadedFor = useRef(symbol);
 
   useEffect(() => {
     let isMounted = true;
-    setData(null);
+    if (loadedFor.current !== symbol) {
+      setData(null);
+      loadedFor.current = symbol;
+    }
     getNewsTypes(symbol)
       .then((result) => isMounted && setData(result))
       .catch((error) => console.error("News types API error:", error));
     return () => {
       isMounted = false;
     };
-  }, [symbol]);
+  }, [symbol, refreshKey]);
 
   if (!data || !data.moves) {
     return null;
