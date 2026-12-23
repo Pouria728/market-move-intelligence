@@ -5551,3 +5551,11 @@ body::before {
     grid-column: 2;
   }
 }
+
+.cloud-spend__fill.is-negative {
+  background: var(--negative);
+}
+
+.cloud-spend__value small {
+  color: var(--muted);
+}

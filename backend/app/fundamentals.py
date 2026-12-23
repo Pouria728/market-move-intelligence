@@ -27,7 +27,7 @@ import threading
 import urllib.request
 from typing import Optional
 
-from . import cloud_spending, events, guidance
+from . import cloud_spending, events, guidance, tsmc
 
 CIK = "0001045810"
 FACTS_URL = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{CIK}.json"
@@ -222,6 +222,8 @@ def build_fundamentals() -> dict:
         "earningsReactions": _earnings_reactions(now),
         # What Nvidia's biggest customers spend on buildings and equipment.
         "cloudSpending": cloud_spending.build_cloud_spending(),
+        # TSMC makes Nvidia's chips; its sales come out every month.
+        "tsmcMonthly": tsmc.build_tsmc_monthly(),
         "source": "SEC filings (10-Q / 10-K), via data.sec.gov",
         "sourceUrl": FILINGS_URL,
         "checkedAt": saved_at.astimezone().isoformat() if saved_at else None,

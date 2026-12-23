@@ -170,7 +170,51 @@ export default function BusinessSnapshot({ asset }) {
       </div>
 
       <CloudSpending data={data.cloudSpending} />
+      <TsmcMonthly data={data.tsmcMonthly} />
     </section>
+  );
+}
+
+// TSMC's monthly sales (backend tsmc.py): the earliest public read on chip
+// demand, out every month, weeks before Nvidia's own quarterly report.
+function TsmcMonthly({ data }) {
+  if (!data || !data.months || data.months.length === 0) return null;
+  const [latest] = data.months;
+  const pct = (v) => `${Math.abs(v).toFixed(1)}%`;
+  const lead =
+    `TSMC, which makes nearly all of Nvidia's chips, sold NT$${Math.round(latest.revenueBillionTwd)} billion in ${latest.label} - ` +
+    `${pct(latest.changeYearPercent)} ${latest.changeYearPercent >= 0 ? "more" : "less"} than a year earlier ` +
+    `(${pct(latest.changeMonthPercent)} ${latest.changeMonthPercent >= 0 ? "up" : "down"} on the month before).`;
+  const months = data.months.slice(0, 12).reverse();
+  const max = Math.max(...months.map((m) => Math.abs(m.changeYearPercent)), 1);
+
+  return (
+    <div className="cloud-spend">
+      <p className="cloud-spend__title">TSMC's sales, month by month</p>
+      <p className="cloud-spend__lead">
+        <Explain text={lead} /> Its sales come out every month, weeks before Nvidia's own quarterly report - an early
+        read on how much AI hardware is being made.{" "}
+        <a href={latest.url} target="_blank" rel="noreferrer">Latest report</a>
+      </p>
+      <ul className="cloud-spend__bars" aria-label="TSMC sales growth on a year earlier, by month">
+        {months.map((m) => (
+          <li key={m.month}>
+            <span className="cloud-spend__label">{m.label}</span>
+            <span className="cloud-spend__track">
+              <span
+                className={`cloud-spend__fill${m.changeYearPercent < 0 ? " is-negative" : ""}`}
+                style={{ width: `${(Math.abs(m.changeYearPercent) / max) * 100}%` }}
+              />
+            </span>
+            <span className="cloud-spend__value">
+              {m.changeYearPercent >= 0 ? "+" : "−"}
+              {pct(m.changeYearPercent)} <small>vs a year ago · NT${Math.round(m.revenueBillionTwd)}B</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="business__source">{data.source}. Taiwan dollars, as reported.</p>
+    </div>
   );
 }
 

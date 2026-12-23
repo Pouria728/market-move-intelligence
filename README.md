@@ -62,7 +62,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**169 tests, in sixteen groups:**
+**172 tests, in seventeen groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -79,6 +79,7 @@ python -m pytest
 | **The ordinary-move bar** ([`test_noise.py`](backend/tests/test_noise.py)) | The bar is the size ordinary readings stayed within 19 times in 20 over the 60 days before the headline · readings after the headline are never used · old readings drop out of the window · a stormy spell raises the bar · mood forecasts use the plain price bar · each move is judged against the bar its headline carries |
 | **Following up on watch items** ([`test_watch_followup.py`](backend/tests/test_watch_followup.py)) | The headline the AI names as evidence must exist in our feed - copied exactly or with a small slip - and an invented one is rejected · "watched since" follows the unbroken run of summaries that kept the item |
 | **Borrowed bets on Bitcoin** ([`test_leverage.py`](backend/tests/test_leverage.py)) | Binance's standard 0.01% fee is not called "crowded" · a fee above it and above 9 in 10 past readings is · a negative fee means those betting on a fall are paying · a rush of closed bets is flagged, an ordinary day is not |
+| **TSMC's monthly sales** ([`test_tsmc.py`](backend/tests/test_tsmc.py)) | The month, sales and changes are read from the report's fixed opening sentence · "a decrease of" turns negative · thousands separators in billions · a filing that is not a sales report gives nothing |
 | **The app loads** ([`test_app_loads.py`](backend/tests/test_app_loads.py)) | The whole API imports and lists its routes - catches circular imports that single-module tests miss |
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
@@ -120,6 +121,7 @@ News sources (RSS feeds)          Live prices + macro data
 - "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded; each one a different stretch of prices, so one big day is never listed twice
 - "What happened to what we said to watch": each new AI summary reports on the previous one's watch items (good sign, bad sign, mixed, or no news yet) and names the headline; the site shows it only if that headline really exists in the feed, with the price move measured since the item was first raised
 - What Nvidia's biggest customers are spending: Microsoft, Alphabet, Amazon and Meta's quarterly spending on buildings and equipment from their SEC filings, with the change on a year earlier
+- TSMC's sales month by month - the earliest public read on chip demand - from its monthly reports filed with the SEC (its own website refuses automated requests, so the official filing is used instead)
 - Borrowed bets on Bitcoin: open positions, the fee one side pays the other, and how many bet on a rise (Binance perpetual futures), each against its usual level - with a flag when a rush of closed bets, not news, is moving the price
 - The page keeps itself current: every part re-fetches every 5 minutes and when you come back to the tab, plus a Refresh button (30-second wait between presses) - new data is swapped in place, so nothing flashes, jumps or loses its scroll position
 - A "How we measure" page: the whole method in plain words - three prices per headline, taking the market out, when a move counts, the three verdicts, counting fairly, grading the AI, and the limits - with every number on it read live from the code and data
@@ -174,7 +176,7 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 169 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 172 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.
