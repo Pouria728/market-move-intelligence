@@ -145,6 +145,14 @@ News sources (RSS feeds)          Live prices + macro data
 
 ![AI track record and confidence calibration](docs/screenshot-track-record.png)
 
+Every verdict can be redone by hand - "Check it yourself" lays out the prices, what the peers did, the bar a move had to pass and the call:
+
+![Check it yourself - the working behind one verdict](docs/screenshot-check-it-yourself.png)
+
+The "How we measure" page explains the whole method in plain words, with live numbers:
+
+![How we measure - when a move counts, and the three verdicts](docs/screenshot-how-we-measure.png)
+
 ## Running it locally
 
 There's no live demo (the backend depends on a locally-hosted SQL Server), so this is a clone-and-run project. The screenshots above are real, current output from a live local run.
