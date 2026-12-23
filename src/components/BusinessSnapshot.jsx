@@ -168,6 +168,62 @@ export default function BusinessSnapshot({ asset }) {
           </tbody>
         </table>
       </div>
+
+      <CloudSpending data={data.cloudSpending} />
     </section>
+  );
+}
+
+// What Nvidia's biggest customers spend on buildings and equipment - the
+// money behind AI data centers (backend cloud_spending.py).
+function CloudSpending({ data }) {
+  if (!data || !data.quarters || data.quarters.length === 0) return null;
+  const [latest] = data.quarters;
+  const top = Object.entries(latest.byCompany).sort((a, b) => b[1] - a[1]);
+  const growth = latest.growthYearPercent;
+  const lead =
+    growth === null
+      ? `In ${latest.label}, ${data.companies.join(", ").replace(/, ([^,]*)$/, " and $1")} together spent ${shortBillions(latest.total)} on buildings and equipment.`
+      : `In ${latest.label}, ${data.companies.join(", ").replace(/, ([^,]*)$/, " and $1")} together spent ${shortBillions(latest.total)} on buildings and equipment - ${
+          growth >= 90 && growth <= 115
+            ? "about twice as much as"
+            : growth > 0
+              ? `${Math.round(growth)}% more than`
+              : `${Math.round(-growth)}% less than`
+        } a year earlier.`;
+  const max = Math.max(...data.quarters.map((q) => q.total));
+
+  return (
+    <div className="cloud-spend">
+      <p className="cloud-spend__title">What Nvidia's biggest customers are spending</p>
+      <p className="cloud-spend__lead">
+        <Explain text={lead} /> These four are among Nvidia's largest buyers, and much of this money goes into AI data
+        centers. Biggest spender: {top[0][0]} ({shortBillions(top[0][1])}).
+      </p>
+      <ul className="cloud-spend__bars" aria-label="Spending per quarter, all four companies together">
+        {data.quarters
+          .slice()
+          .reverse()
+          .map((q) => (
+            <li key={q.label}>
+              <span className="cloud-spend__label">{q.label}</span>
+              <span className="cloud-spend__track">
+                <span className="cloud-spend__fill" style={{ width: `${(q.total / max) * 100}%` }} />
+              </span>
+              <span className="cloud-spend__value">
+                {shortBillions(q.total)}
+                {q.growthYearPercent !== null ? (
+                  <small className={q.growthYearPercent > 0 ? "positive" : "negative"}>
+                    {" "}
+                    {q.growthYearPercent > 0 ? "+" : ""}
+                    {Math.round(q.growthYearPercent)}% vs a year ago
+                  </small>
+                ) : null}
+              </span>
+            </li>
+          ))}
+      </ul>
+      <p className="business__source">{data.source}</p>
+    </div>
   );
 }
