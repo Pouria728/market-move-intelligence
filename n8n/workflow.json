@@ -1,0 +1,1365 @@
+{
+  "name": "Market Move Intelligence - news and AI pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 3
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -2112,
+        -240
+      ],
+      "id": "42402192-5eba-4e97-bed5-b051b5601181",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.AI_Input }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        16
+      ],
+      "id": "df7b3e25-7273-4f4c-af77-15e1e773c2d4",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 8192
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        256,
+        224
+      ],
+      "id": "53bb76d6-8c4d-429a-b380-df4d564128a2",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Google Gemini API (your key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM VW_Market_Intelligence;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -1664,
+        16
+      ],
+      "id": "74bd1d59-2997-4539-a142-08981bfd5131",
+      "name": "Microsoft SQL1",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        -80
+      ],
+      "id": "f5681a63-6aad-495b-982c-f0ee9fbcd08f",
+      "name": "Microsoft SQL",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function clean(value) {\n  if (value === null || value === undefined) return \"\";\n  return String(value).replace(/'/g, \"''\");\n}\n\n// Optional labels from the AI: stored as NULL when empty, so \"not given\" is clear.\nfunction textOrNull(value) {\n  const s = clean(value);\n  return s === \"\" ? \"NULL\" : `N'${s}'`;\n}\n\nfunction cleanMarkdownUrl(value) {\n  if (!value) return \"\";\n\n  const text = String(value).trim();\n\n  const match = text.match(/\\((https?:\\/\\/[^)]+)\\)/);\n  if (match && match[1]) {\n    return match[1].trim();\n  }\n\n  const directMatch = text.match(/https?:\\/\\/\\S+/);\n  if (directMatch && directMatch[0]) {\n    return directMatch[0]\n      .replace(/\\)$/, \"\")\n      .trim();\n  }\n\n  return text;\n}\n\n// Feeds give the publish time in UTC. Record_Time and Market_Prices use the\n// SQL Server's local clock, so convert there to keep every time comparable.\nfunction publishedTimeSql(value) {\n  const date = new Date(value);\n  if (!value || !Number.isFinite(date.getTime())) return \"NULL\";\n  return `CONVERT(datetime2(0), SWITCHOFFSET(CONVERT(datetimeoffset, N'${date.toISOString()}', 127), DATEPART(TZOFFSET, SYSDATETIMEOFFSET())))`;\n}\n\nreturn $input.all().map(item => {\n  const j = item.json;\n\n  const sourceUrl = cleanMarkdownUrl(j.Source_URL);\n\n  const query = `\nIF NOT EXISTS\n(\n    SELECT 1\n    FROM [BTC-NVDA-Dashoard].[dbo].[Market_Signals]\n    WHERE Source_URL = N'${clean(sourceUrl)}'\n)\nBEGIN\n    INSERT INTO [BTC-NVDA-Dashoard].[dbo].[Market_Signals]\n    (\n        Asset_Symbol,\n        Sentiment,\n        Importance,\n        Trading_Signal,\n        Summary,\n        Record_Time,\n        Market_State,\n        Short_Term_View,\n        Long_Term_View,\n        Confidence,\n        Analyst_Summary,\n        Market_Narrative,\n        Source_URL,\n        Source_Name,\n        Article_Title,\n        Published_Time,\n        News_Type,\n        Story,\n        Related_Company,\n        Relation\n    )\n    VALUES\n    (\n        '${clean(j.Asset_Symbol)}',\n        '${clean(j.Sentiment || \"Neutral\")}',\n        '${clean(j.Importance || \"Medium\")}',\n        '${clean(j.Trading_Signal || \"Watch Closely\")}',\n        N'${clean(j.Summary)}',\n        GETDATE(),\n        N'${clean(j.Market_State)}',\n        N'${clean(j.Short_Term_View)}',\n        N'${clean(j.Long_Term_View)}',\n        '${clean(String(j.Confidence ?? \"\"))}',\n        N'${clean(j.Analyst_Summary)}',\n        N'${clean(j.Market_Narrative)}',\n        N'${clean(sourceUrl)}',\n        N'${clean(j.Source_Name)}',\n        N'${clean(j.Article_Title)}',\n        ${publishedTimeSql(j.Article_Published_At)},\n        ${textOrNull(j.News_Type)},\n        ${textOrNull(j.Story)},\n        ${textOrNull(j.Related_Company)},\n        ${textOrNull(j.Relation)}\n    );\nEND;\n`;\n\n  return {\n    json: {\n      Asset_Symbol: j.Asset_Symbol || \"\",\n      Sentiment: j.Sentiment || \"Neutral\",\n      Importance: j.Importance || \"Medium\",\n      Trading_Signal: j.Trading_Signal || \"Watch Closely\",\n      Source_URL: sourceUrl,\n      Source_Name: j.Source_Name || \"\",\n      Article_Title: j.Article_Title || \"\",\n      Article_Published_At: j.Article_Published_At || null,\n      query\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -80
+      ],
+      "id": "e2da73a0-597b-46c8-b8b9-dc1bc454f43e",
+      "name": "Data preparation for sql"
+    },
+    {
+      "parameters": {
+        "numberInputs": 9
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1440,
+        -224
+      ],
+      "id": "259a48d8-12cd-44ee-bc22-6986ad879e9a",
+      "name": "BTC&NVDA Merge"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "Asset_Symbol",
+        "joinMode": "enrichInput1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -928,
+        -80
+      ],
+      "id": "8fadbd59-824c-4d00-8d35-c826364504d1",
+      "name": "News Merge with Prices ",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        608,
+        -80
+      ],
+      "id": "1bbdfbf4-9d6f-4536-88a8-cf5dc70d0291",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ALLOWED_NEWS_TYPES = [\n  \"Geopolitics / War\", \"Regulation / Political\", \"Macro / Fed\", \"Earnings / Guidance\",\n  \"Corporate Deal\", \"Institutional / ETF\", \"Supply Chain\", \"Technology / Product\", \"Market Structure\"\n];\nconst ALLOWED_RELATIONS = [\"Customer\", \"Supplier\", \"Competitor\", \"Partner\", \"Other\"];\n\n// Free-text labels from the AI: one line, trimmed, capped to the column size.\nfunction shortText(value, maxLength) {\n  return String(value || \"\").replace(/\\s+/g, \" \").trim().slice(0, maxLength);\n}\n\nconst ALLOWED_SENTIMENTS = [\"Bullish\", \"Bearish\", \"Mixed\", \"Neutral\"];\nconst ALLOWED_IMPORTANCE = [\"High\", \"Medium\", \"Low\"];\n\nfunction normalizeEnum(value, allowed, fallback) {\n  const match = allowed.find(\n    (option) => option.toLowerCase() === String(value || \"\").trim().toLowerCase()\n  );\n  return match || fallback;\n}\n\nfunction normalizeConfidence(value) {\n  const numeric = Number(value);\n  if (!Number.isFinite(numeric)) return \"0.00\";\n  return Math.max(0, Math.min(1, numeric)).toFixed(2);\n}\n\nfunction normalizeTitle(value) {\n  return String(value || \"\").toLowerCase().replace(/[^a-z0-9]+/g, \" \").trim();\n}\n\n// The AI echoes each article's URL, but long opaque links (Google News) can\n// come back altered. A changed URL defeats the duplicate check and the same\n// article would be re-analyzed every run, so URL/title/source are taken from\n// the original article instead of the AI's copy.\nfunction findOriginal(articles, signal, index, signalCount) {\n  const wantedTitle = normalizeTitle(signal.Article_Title);\n  return (\n    articles.find(a => a.Source_URL && a.Source_URL === signal.Source_URL) ||\n    articles.find(a => normalizeTitle(a.Article_Title) === wantedTitle) ||\n    (articles.length === signalCount ? articles[index] : null)\n  );\n}\n\nconst parsedSignals = [];\n\nfor (const item of items) {\n  const rawOutput = item.json.output;\n  if (!rawOutput) continue;\n\n  const articles = Array.isArray(item.json.Articles) ? item.json.Articles : [];\n  const assetSymbol = item.json.Asset_Symbol || \"\";\n\n  const cleanedOutput = String(rawOutput).trim()\n    .replace(/^```json/i, \"\").replace(/^```/i, \"\").replace(/```$/i, \"\").trim();\n\n  let signals;\n  try {\n    signals = JSON.parse(cleanedOutput);\n  } catch (error) {\n    // One malformed AI response must not discard the other asset's signals.\n    console.error(`Skipping unparsable AI output for ${assetSymbol}: ${error.message}`);\n    continue;\n  }\n\n  if (!Array.isArray(signals)) signals = [signals];\n\n  signals.forEach((signal, index) => {\n    const original = findOriginal(articles, signal, index, signals.length);\n    if (!original) {\n      console.error(`Skipping signal with no matching input article: ${signal.Article_Title}`);\n      return;\n    }\n\n    parsedSignals.push({\n      json: {\n        Asset_Symbol: assetSymbol || signal.Asset_Symbol || \"\",\n        Sentiment: normalizeEnum(signal.Sentiment, ALLOWED_SENTIMENTS, \"Neutral\"),\n        Importance: normalizeEnum(signal.Importance, ALLOWED_IMPORTANCE, \"Medium\"),\n        Trading_Signal: signal.Trading_Signal || \"Watch Closely\",\n        Summary: signal.Summary || \"\",\n        Market_State: signal.Market_State || \"\",\n        Short_Term_View: signal.Short_Term_View || \"\",\n        Long_Term_View: signal.Long_Term_View || \"\",\n        Confidence: normalizeConfidence(signal.Confidence),\n        Analyst_Summary: signal.Analyst_Summary || \"\",\n        Market_Narrative: signal.Market_Narrative || \"\",\n        Source_URL: original.Source_URL || \"\",\n        Source_Name: original.Source_Name || \"\",\n        Article_Title: original.Article_Title || \"\",\n        Article_Published_At: original.Article_Published_At || null,\n        News_Type: normalizeEnum(signal.News_Type, ALLOWED_NEWS_TYPES, \"\"),\n        Story: shortText(signal.Story, 120),\n        Related_Company: shortText(signal.Related_Company, 100),\n        Relation: signal.Related_Company ? normalizeEnum(signal.Relation, ALLOWED_RELATIONS, \"Other\") : \"\"\n\n      }\n    });\n  });\n}\n\nreturn parsedSignals;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -80
+      ],
+      "id": "0b82b4f4-8aa8-4d97-95b8-2e30b96e6f4d",
+      "name": "Parse Ai Impact Output"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Newest 40 headlines of the last 48 hours PER ASSET, for assets with a\n-- headline newer than their latest mood summary. (A shared TOP 50 used to\n-- let a busy Bitcoin day take every slot, leaving NVIDIA with none.)\nWITH recent AS (\n    SELECT s.ID, s.Asset_Symbol, s.Sentiment, s.Importance, s.Trading_Signal, s.Market_State,\n        s.Short_Term_View, s.Long_Term_View, s.Confidence, s.Summary, s.Analyst_Summary,\n        s.Market_Narrative, s.Article_Title, s.Source_Name,\n        COALESCE(s.Published_Time, s.Record_Time) AS Event_Time,\n        ROW_NUMBER() OVER (PARTITION BY s.Asset_Symbol\n                           ORDER BY COALESCE(s.Published_Time, s.Record_Time) DESC) AS Recency_Rank\n    FROM Market_Signals s\n    WHERE COALESCE(s.Published_Time, s.Record_Time) >= DATEADD(HOUR, -48, GETDATE())\n      AND s.Asset_Symbol IN (\n          SELECT n.Asset_Symbol FROM Market_Signals n GROUP BY n.Asset_Symbol\n          HAVING MAX(n.Record_Time) > ISNULL(\n              (SELECT MAX(m.Record_Time) FROM Market_Mood m WHERE m.Asset_Symbol = n.Asset_Symbol\n                 AND m.Market_Mood <> 'Parsing Failed'),  -- a failed row must not block the retry\n              '1900-01-01'))\n)\nSELECT ID, Asset_Symbol, Sentiment, Importance, Trading_Signal, Market_State,\n    Short_Term_View, Long_Term_View, Confidence, Summary, Analyst_Summary,\n    Market_Narrative, Article_Title, Source_Name, Event_Time\nFROM recent\nWHERE Recency_Rank <= 40\nORDER BY Asset_Symbol, Event_Time DESC;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -1888,
+        -752
+      ],
+      "id": "47006a18-2875-4555-90e7-b15a3c741d61",
+      "name": "Read Recent Market Signals",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst groups = {};\n\nfor (const item of items) {\n  const j = item.json;\n  const asset = j.Asset_Symbol;\n\n  if (!asset) continue;\n\n  if (!groups[asset]) {\n    groups[asset] = [];\n  }\n\n  groups[asset].push(j);\n}\n\nconst now = Date.now();\n\nreturn Object.keys(groups).map(asset => {\n  // Oldest first, so the text reads like a timeline. Prepare Mood AI Input\n  // is told separately to weight the most recent entries most heavily.\n  const signals = groups[asset].slice().sort((a, b) => new Date(a.Event_Time) - new Date(b.Event_Time));\n\n  const signalTexts = signals.map((s, index) => {\n    const hoursAgo = Math.max(0, Math.round((now - new Date(s.Event_Time).getTime()) / 3600000));\n    return `\nSignal ${index + 1} (${hoursAgo}h ago):\nHeadline: ${s.Article_Title || \"(no headline)\"} - ${s.Source_Name || \"unknown source\"}\nSentiment: ${s.Sentiment}\nImportance: ${s.Importance}\nTrading_Signal: ${s.Trading_Signal}\nMarket_State: ${s.Market_State}\nShort_Term_View: ${s.Short_Term_View}\nLong_Term_View: ${s.Long_Term_View}\nSummary: ${s.Summary}\nAnalyst_Summary: ${s.Analyst_Summary}\nMarket_Narrative: ${s.Market_Narrative}\nConfidence: ${s.Confidence}\n`.trim();\n  }).join(\"\\n\\n\");\n\n  return {\n    json: {\n      Asset_Symbol: asset,\n      Signals_Count: signals.length,\n      Signals: signals,\n      Signals_Text: signalTexts\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        -752
+      ],
+      "id": "3ded106e-859c-4522-9126-b06d7fc4fea4",
+      "name": "Group Signals By Asset"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Runs once for all items: the assets come from \"Hourly Mood Gate\", and this\n// node's own input is \"Read Mood Feedback\" (one row per asset: the previous\n// hourly summary + how the last few days' forecasts actually turned out).\nconst assets = $('Hourly Mood Gate').all();\nconst feedbackRows = $input.all().map(i => i.json);\n\nreturn assets.map(item => {\n  const j = item.json;\n  const fb = feedbackRows.find(r => r.Asset_Symbol === j.Asset_Symbol) || {};\n\n  const pc = `\nCurrent_Price: ${j.Current_Price}\nChange_24h_Percent: ${j.Change_24h_Percent}\nChange_7d_Percent: ${j.Change_7d_Percent}\nPosition_In_7d_Range_Percent: ${j.Position_In_7d_Range_Percent}\nTrend_Label: ${j.Trend_Label}\nBroad_Market_VIX: ${j.VIX}\nUS_10Y_Yield_Percent: ${j.US10Y_Yield}\nSP500_Change_24h_Percent: ${j.SP500_Change_24h_Percent}\n`.trim();\n\n  const previous = fb.Previous_Summary || \"None - this is the first summary.\";\n\n  // The previous summary's \"what to watch\" items, so this summary can report\n  // what happened to each (stored as Watch_Followups_JSON, shown on the site).\n  let previousWatch = [];\n  try { previousWatch = JSON.parse(fb.Previous_Watch_Items || \"[]\"); } catch (e) { previousWatch = []; }\n  previousWatch = (Array.isArray(previousWatch) ? previousWatch : []).filter(w => w && w.item);\n  const previousWatchText = previousWatch.length\n    ? previousWatch.map((w, i) => `${i + 1}. ${w.item} (good sign: ${w.good_sign || \"-\"}; bad sign: ${w.bad_sign || \"-\"})`).join(\"\\n\")\n    : \"None.\";\n  const history = fb.Forecast_History || \"No checked forecasts yet.\";\n  const right = Number(fb.Forecast_Right || 0);\n  const wrong = Number(fb.Forecast_Wrong || 0);\n\n  // Readers often see this text hours later, so the AI must know today's date\n  // and name days instead of saying \"today\"/\"tomorrow\" (2026-12-10: a summary\n  // said \"tomorrow's Fed meeting\" and was still on the page after the decision).\n  const NOW_NEW_YORK = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });\n  const aiInput = `\nYou are a professional market intelligence analyst.\nRight now it is ${NOW_NEW_YORK} (New York time).\n\nYou have TWO separate jobs for one asset. Keep them separate in your head:\n  JOB 1 - DESCRIBE: what is going on with this company/asset right now (last 48 hours).\n  JOB 2 - FORECAST: which way the price is more likely to go over the NEXT 24 hours.\nDescribing a bad 48 hours is NOT the same as forecasting more falls.\n\nThis is NOT trading advice. Never say Buy or Sell. Return valid JSON only, no markdown, no backticks.\n\nAsset:\n${j.Asset_Symbol}\n\nReal price action right now (ground truth - trust this over any article's own price commentary):\n${pc}\n\nNumber of signals in the last 48 hours:\n${j.Signals_Count}\n\nSignals, oldest first (each one shows how many hours ago it happened):\n${j.Signals_Text}\n\nYour PREVIOUS hourly summary for this asset (use it to say what changed, and to tag risks/opportunities as new or ongoing):\n${previous}\n\nWhat you said to WATCH in your previous summary (report on each in \"watch_followups\"):\n${previousWatchText}\n\nYour RECENT FORECASTS and what the price actually did in the 24 hours after each:\n${history}\nScore so far: ${right} right, ${wrong} wrong.\n\nJOB 1 - DESCRIBE rules:\n- Synthesize ALL signals into one coherent picture, not just the newest headline. Weight recent and\n  High-importance signals more; merge near-duplicates into one thread.\n- Ground \"what_happened\" and \"why_it_matters\" in the real price action. If the news tone and the price\n  disagree, say so plainly.\n- Analyze only ${j.Asset_Symbol}. Do not mix assets.\n\nJOB 2 - FORECAST rules (this is where you have been going wrong - read carefully):\n- First write \"case_for_up\" and \"case_for_down\": the strongest honest reasons each way. Only then decide.\n- News usually arrives AFTER the price has already moved. A pile of bad headlines after a big drop mostly\n  explains the drop that already happened; it does not by itself predict more falls.\n- After a sharp fall or spike (roughly 7%+ in a day for Bitcoin, 5%+ for a stock), bounce-backs and\n  pauses are common. Do not simply extend the last 48 hours into the next 24.\n- \"Bullish\" is a normal answer when the evidence points up - e.g. relief after a scare, selling running\n  out, good news not yet reflected. Do not avoid it.\n- Use \"Mixed\" when strong forces genuinely pull both ways, \"Neutral\" when nothing points either way.\n- Look at your recent forecasts above. If you have been wrong more than right, or you keep repeating the\n  same call while the price does the opposite, change your approach and lower your confidence.\n- confidence = your honest chance of being right about the 24h direction, between 0 and 1.\n  0.5 means a coin flip. Above 0.75 only with clear, strong evidence. Most calls belong around 0.5-0.7.\n\nVoice and style - read this carefully, it matters more than sounding \"professional\":\n\nYour reader is a smart person who casually follows crypto/stock news on their phone. They are NOT a\nfinance professional, a trader, or an analyst. They do not know what \"capex\", \"moat\", \"hyperscaler\",\n\"basis points\", \"YoY\", \"headwinds/tailwinds\", \"valuation multiple\", or \"frontier model\" mean, and they\nwill stop reading the moment they hit a word like that.\n\nRules, in priority order:\n1. Zero unexplained jargon. If a financial or technical term is unavoidable, replace it with a plain\n   phrase instead - e.g. instead of \"capex\" write \"money spent building things\"; instead of\n   \"hyperscaler\" write \"a big cloud company like Amazon or Google\"; instead of \"moat\" write \"an edge\n   rivals can't easily copy\"; instead of \"YoY\" write \"compared to last year\"; instead of \"frontier\n   model\" write \"top-tier AI model\" or just name it.\n2. Short sentences. Average under 18 words. One idea per sentence - if you feel a comma coming on to\n   bolt a technical qualifier onto a sentence, stop and write a second sentence instead.\n3. Lead every field with the single most concrete, human fact - a name, an event, a price level - never\n   with a category label or a throat-clearing setup sentence (\"It is important to note that...\",\n   \"This suggests that...\", \"In conclusion...\", \"Overall,\").\n4. Write the way you would text a friend who has some money in this asset and just asked \"wait, why\n   did it move?\" - confident, direct, a little casual, zero condescension, zero corporate hedging.\n5. Vary sentence structure and opening words across the different fields; never start two fields the\n   same way.\n6. People read this summary hours after you write it. Never use relative day words (\"today\",\n   \"tonight\", \"tomorrow\", \"yesterday\", \"this week\") - name the day instead (\"on Wed, Dec 9\").\n   NO PERCENTAGES ABOUT THE PRICE MOVE - not as digits (\"5%\") and not in words (\"five percent\",\n   \"double digits\"). The page shows the live price and change right next to your text, and any\n   number you write goes stale within the hour and then contradicts it. Describe the size of the\n   move in plain words instead (\"a sharp drop\", \"a small slip\", \"its worst day in weeks\") or give\n   the level it reached (\"back near $50,000\"). Percentages that are NOT about the price move are\n   fine (e.g. \"sales grew 60% from a year ago\", \"a 25% tariff\").\n   Before answering, re-read every field and rewrite any sentence that breaks this rule.\n\nTwo required transformations - this is the bar to hit:\n\nBAD (jargon, textbook):\n\"The recent capex acceleration among hyperscalers reflects a structural tailwind for the company's\ndata center segment, reinforcing its competitive moat.\"\nGOOD (plain, concrete, human):\n\"Big cloud companies are spending more than ever building AI data centers - and most of that money\nflows straight to Nvidia. That's hard for any rival to compete with.\"\n\nBAD (jargon, textbook):\n\"Elevated Treasury yields present a macro headwind that could compress risk asset valuations in the\nnear term.\"\nGOOD (plain, concrete, human):\n\"Rising government bond rates are pulling money away from riskier bets like Bitcoin - when safer\ninvestments pay more, fewer people bother with the risky ones.\"\nReturn this exact JSON structure:\n\n{\n  \"market_mood\": \"\",\n  \"what_happened\": \"\",\n  \"why_it_matters\": \"\",\n  \"what_changed\": \"\",\n  \"long_term_view\": \"\",\n  \"risks\": [ { \"text\": \"\", \"status\": \"new\" } ],\n  \"opportunities\": [ { \"text\": \"\", \"status\": \"ongoing\" } ],\n  \"scenarios\": {\n    \"base\":   { \"text\": \"\" },\n    \"better\": { \"text\": \"\", \"trigger\": \"\" },\n    \"worse\":  { \"text\": \"\", \"trigger\": \"\" }\n  },\n  \"watch_items\": [ { \"when\": \"\", \"item\": \"\", \"good_sign\": \"\", \"bad_sign\": \"\" } ],\n  \"watch_followups\": [ { \"item\": \"\", \"outcome\": \"no_news_yet\", \"evidence\": \"\" } ],\n  \"market_lesson\": \"\",\n  \"case_for_up\": \"\",\n  \"case_for_down\": \"\",\n  \"mood_sentiment\": \"\",\n  \"confidence\": 0.0\n}\n\nField guidance:\n- market_mood: short label, maximum 5 words, describing the state right now. Example: \"Cautious Recovery\", \"Relief After A Scare\".\n- what_happened: 1-2 sentences on the main storyline(s) of the last 48 hours.\n- why_it_matters: 1-2 sentences connecting that storyline to the real price move.\n- what_changed: 1-2 sentences on what is different since your PREVIOUS summary (new event, a fading worry,\n  a shift in mood). If nothing important changed, write exactly \"No major change since the last update.\"\n- long_term_view: the bigger real-world picture around the company/asset beyond this week, 1-2 sentences.\n- risks: 2-3 items. Each \"text\" is one short sentence naming a concrete thing that could hurt the price.\n  \"status\" is \"new\" if it was not in your previous summary, otherwise \"ongoing\".\n- opportunities: 2-3 items, same format, concrete things that could help the price.\n- scenarios: three DIFFERENT futures for the coming days - never repeat the risk/opportunity sentences.\n  base.text = the most likely path. better/worse.text = what the price picture would look like,\n  and \"trigger\" = the specific event that would cause it, starting with \"If ...\" (e.g. \"If the delayed filing comes out clean\").\n- watch_items: 1-3 specific upcoming things to monitor. \"when\" = an exact date ONLY if the signals give one\n  (e.g. \"Dec 10\"), otherwise leave \"when\" as an empty string \"\" - never write placeholder text like \"Date not set\" or \"TBD\". \"good_sign\" / \"bad_sign\" = what outcome would be good or bad news, a few words each.\n- watch_followups: one entry for EACH item listed under \"What you said to WATCH\" above (empty list if\n  that says \"None.\"). \"item\" = the item copied exactly. \"outcome\" = exactly one of:\n    \"good_sign\"   - a signal above clearly reports the good sign happening,\n    \"bad_sign\"    - a signal above clearly reports the bad sign happening,\n    \"mixed\"       - signals report parts of both,\n    \"no_news_yet\" - no signal above reports how it turned out (this is the normal answer - do not guess).\n  \"evidence\" = the exact title of the ONE signal that shows it, copied word for word from the list above;\n  \"\" when the outcome is \"no_news_yet\". Never invent a title and never use your own knowledge.\n- market_lesson: ONE general, forward-looking takeaway that would still make sense if the specific headline\n  were different but the pattern repeated - not a restatement of why_it_matters.\n- case_for_up / case_for_down: 1-2 sentences each (see JOB 2).\n- mood_sentiment: exactly one of Bullish, Bearish, Mixed, Neutral - your FORECAST for the next 24 hours (JOB 2), not a description of the past.\n- confidence: number between 0 and 1 (see JOB 2).\n`;\n\n  return {\n    json: {\n      ...j,\n      AI_Input: aiInput.trim()\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        -752
+      ],
+      "id": "d8f22900-96d6-4ed6-84cd-8ebe4d4760c7",
+      "name": "Prepare Mood AI Input"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.AI_Input }}",
+        "options": {},
+        "needsFallback": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -992,
+        -752
+      ],
+      "id": "d69c37a0-2d33-412c-93c2-3dc611abd6af",
+      "name": "AI Agent1",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {
+          "maxOutputTokens": 8192
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        -528
+      ],
+      "id": "d0f98f5b-ff05-49e7-944c-0902c4869c5e",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Google Gemini API (your key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pairs each mood AI answer with the asset it was written for.\n// Was a Merge \"combine by position\" node: when one asset's AI call failed\n// (that item leaves through the agent's error output), the remaining answer\n// slid into position 0 and was saved under the wrong asset - on 2026-12-10 an\n// Nvidia summary was stored as Bitcoin's (Market_Mood #718). n8n records which\n// input item each answer came from (pairedItem), so match on that instead.\nconst originals = $('Prepare Mood AI Input').all();\n\nreturn $input.all().map(item => {\n  const link = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n  const index = link && Number.isInteger(link.item) ? link.item : -1;\n  const original = originals[index];\n  if (!original) {\n    throw new Error(`Mood AI answer could not be matched to its asset (pairedItem ${JSON.stringify(item.pairedItem)})`);\n  }\n  return {\n    json: { ...original.json, output: item.json.output },\n    pairedItem: { item: index },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        -752
+      ],
+      "id": "8bcc457d-fa95-45e1-9ae7-cc41319c48ce",
+      "name": "Merge Mood AI With Original Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parses the mood AI's JSON. The new structured fields (risks, scenarios,\n// watch items...) are stored as JSON text; the old single-sentence fields are\n// still filled from them so everything that reads the old columns keeps working.\nfunction list(value) {\n  if (!Array.isArray(value)) return [];\n  return value\n    .map(v => (typeof v === \"string\" ? { text: v } : v || {}))\n    .filter(v => (v.text || v.item || \"\").trim() !== \"\");\n}\n\n// Lighter AI models sometimes put a raw line break or tab inside a text value,\n// which is not valid JSON. Escape control characters that sit inside strings\n// (outside strings they are just whitespace) and try once more.\nfunction escapeControlCharsInStrings(text) {\n  let out = \"\", inString = false, escaped = false;\n  for (const ch of text) {\n    if (inString) {\n      if (escaped) { escaped = false; out += ch; continue; }\n      if (ch === \"\\\\\") { escaped = true; out += ch; continue; }\n      if (ch === '\"') { inString = false; out += ch; continue; }\n      const code = ch.charCodeAt(0);\n      if (code < 0x20) {\n        out += ch === \"\\r\" ? \"\" : \" \";\n        continue;\n      }\n      out += ch;\n    } else {\n      if (ch === '\"') inString = true;\n      out += ch;\n    }\n  }\n  return out;\n}\n\nreturn $input.all().map(item => {\n  const j = item.json;\n\n  let raw = j.output || \"\";\n  if (typeof raw !== \"string\") raw = JSON.stringify(raw);\n  raw = raw.replace(/```json/gi, \"\").replace(/```/g, \"\").trim();\n  const firstBrace = raw.indexOf(\"{\");\n  const lastBrace = raw.lastIndexOf(\"}\");\n  if (firstBrace >= 0 && lastBrace > firstBrace) raw = raw.slice(firstBrace, lastBrace + 1);\n\n  let parsed;\n  let failed = false;\n  try {\n    parsed = JSON.parse(raw);\n  } catch (error) {\n    try {\n      parsed = JSON.parse(escapeControlCharsInStrings(raw));\n    } catch (error2) {\n      failed = true;\n      parsed = { market_mood: \"Parsing Failed\" };\n    }\n  }\n\n  const confidenceNumber = Number(parsed.confidence);\n  const confidence = Number.isFinite(confidenceNumber) ? Math.max(0, Math.min(1, confidenceNumber)) : 0;\n\n  const risks = list(parsed.risks);\n  const opportunities = list(parsed.opportunities);\n  // Placeholder dates (\"Date not set\", \"TBD\"...) carry nothing - store them empty.\n  const UNKNOWN_WHEN = /^\\s*(date\\s+)?(not\\s+(set|yet\\s+set|announced|known|scheduled)|unknown|tbd|tba|n\\/a|none|no\\s+(set\\s+)?date|unscheduled)\\.?\\s*$/i;\n  const watchItems = list(parsed.watch_items).map(w => (w && typeof w === 'object' && UNKNOWN_WHEN.test(String(w.when || '')) ? { ...w, when: '' } : w));\n  const scenarios = parsed.scenarios && typeof parsed.scenarios === \"object\" ? parsed.scenarios : null;\n  const OUTCOMES = [\"good_sign\", \"bad_sign\", \"mixed\", \"no_news_yet\"];\n  const followups = (Array.isArray(parsed.watch_followups) ? parsed.watch_followups : [])\n    .filter(f => f && typeof f === \"object\" && String(f.item || \"\").trim() !== \"\" && OUTCOMES.includes(f.outcome))\n    .map(f => ({\n      item: String(f.item).trim(),\n      outcome: f.outcome,\n      evidence: f.outcome === \"no_news_yet\" ? \"\" : String(f.evidence || \"\").trim()\n    }));\n\n  const watchText = watchItems\n    .map(w => (w.when && w.when !== \"Date not set\" ? `${w.when}: ${w.item}` : w.item))\n    .join(\"; \");\n\n  return {\n    json: {\n      Asset_Symbol: j.Asset_Symbol || \"\",\n\n      Market_Mood: parsed.market_mood || \"\",\n      Mood_Sentiment: failed ? \"\" : parsed.mood_sentiment || \"\",\n      What_Happened: parsed.what_happened || \"\",\n      Why_It_Matters: parsed.why_it_matters || \"\",\n      Short_Term_View: (scenarios && scenarios.base && scenarios.base.text) || parsed.short_term_view || \"\",\n      Long_Term_View: parsed.long_term_view || \"\",\n      Biggest_Risk: (risks[0] && risks[0].text) || parsed.biggest_risk || (failed ? \"AI mood output parsing failed\" : \"\"),\n      Biggest_Opportunity: (opportunities[0] && opportunities[0].text) || parsed.biggest_opportunity || \"\",\n      What_To_Watch_Next: watchText || parsed.what_to_watch_next || \"\",\n      Market_Lesson: parsed.market_lesson || \"\",\n      Confidence: confidence,\n\n      Risks_JSON: risks.length ? JSON.stringify(risks) : \"\",\n      Opportunities_JSON: opportunities.length ? JSON.stringify(opportunities) : \"\",\n      Scenarios_JSON: scenarios ? JSON.stringify(scenarios) : \"\",\n      Watch_Items_JSON: watchItems.length ? JSON.stringify(watchItems) : \"\",\n      Watch_Followups_JSON: followups.length ? JSON.stringify(followups) : \"\",\n      What_Changed: parsed.what_changed || \"\",\n      Case_For_Up: parsed.case_for_up || \"\",\n      Case_For_Down: parsed.case_for_down || \"\",\n\n      Signals_Count: j.Signals_Count || 0,\n      AI_Raw_Output: raw,\n      Record_Time: new Date().toISOString()\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        -752
+      ],
+      "id": "7d78972d-c516-415e-a62c-51a5e754770c",
+      "name": "Parse Mood Output"
+    },
+    {
+      "parameters": {
+        "jsCode": "function clean(value) {\n  if (value === null || value === undefined) return \"\";\n  return String(value).replace(/'/g, \"''\");\n}\n\nfunction num(value) {\n  if (value === null || value === undefined || value === \"\") return \"NULL\";\n  const n = Number(value);\n  return Number.isFinite(n) ? String(n) : \"NULL\";\n}\n\n// Empty structured fields are stored as NULL, not '', so \"no data\" is clear.\nfunction textOrNull(value) {\n  const s = clean(value);\n  return s === \"\" ? \"NULL\" : `N'${s}'`;\n}\n\nreturn $input.all().map(item => {\n  const j = item.json;\n\n  const query = `\nINSERT INTO [BTC-NVDA-Dashoard].[dbo].[Market_Mood] (\n  Asset_Symbol,\n  Market_Mood,\n  Mood_Sentiment,\n  What_Happened,\n  Why_It_Matters,\n  Short_Term_View,\n  Long_Term_View,\n  Biggest_Risk,\n  Biggest_Opportunity,\n  What_To_Watch_Next,\n  Market_Lesson,\n  Confidence,\n  Risks_JSON,\n  Opportunities_JSON,\n  Scenarios_JSON,\n  Watch_Items_JSON,\n  Watch_Followups_JSON,\n  What_Changed,\n  Case_For_Up,\n  Case_For_Down,\n  Record_Time\n)\nVALUES (\n  '${clean(j.Asset_Symbol)}',\n  N'${clean(j.Market_Mood)}',\n  '${clean(j.Mood_Sentiment)}',\n  N'${clean(j.What_Happened)}',\n  N'${clean(j.Why_It_Matters)}',\n  N'${clean(j.Short_Term_View)}',\n  N'${clean(j.Long_Term_View)}',\n  N'${clean(j.Biggest_Risk)}',\n  N'${clean(j.Biggest_Opportunity)}',\n  N'${clean(j.What_To_Watch_Next)}',\n  N'${clean(j.Market_Lesson)}',\n  ${num(j.Confidence)},\n  ${textOrNull(j.Risks_JSON)},\n  ${textOrNull(j.Opportunities_JSON)},\n  ${textOrNull(j.Scenarios_JSON)},\n  ${textOrNull(j.Watch_Items_JSON)},\n  ${textOrNull(j.Watch_Followups_JSON)},\n  ${textOrNull(j.What_Changed)},\n  ${textOrNull(j.Case_For_Up)},\n  ${textOrNull(j.Case_For_Down)},\n  GETDATE()\n);\n`;\n\n  return {\n    json: {\n      Asset_Symbol: j.Asset_Symbol,\n      Market_Mood: j.Market_Mood,\n      query\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -752
+      ],
+      "id": "84965529-c6eb-424b-96ac-ab17d605dd19",
+      "name": "Data Preparation for Market_Mood SQL"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.query }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        -752
+      ],
+      "id": "dd806a10-96b7-4294-8b08-c74b01c3488d",
+      "name": "Microsoft SQL2",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    '{{ $json.Asset_Symbol }}' AS Asset_Symbol,\n    N'{{ $json.Article_Title.replace(/'/g, \"''\") }}' AS Article_Title,\n    N'{{ $json.Article_Body.replace(/'/g, \"''\") }}' AS Article_Body,\n    N'{{ $json.Source_URL.replace(/'/g, \"''\") }}' AS Source_URL,\n    N'{{ $json.Source_Name.replace(/'/g, \"''\") }}' AS Source_Name,\n    '{{ $json.Article_Quality_Score }}' AS Article_Quality_Score,\n    '{{ $json.Article_Published_At }}' AS Article_Published_At,\n\n    '{{ $json.Current_Price }}' AS Current_Price,\n    '{{ $json.Change_24h_Percent }}' AS Change_24h_Percent,\n    '{{ $json.Change_7d_Percent }}' AS Change_7d_Percent,\n    '{{ $json.Low_7d }}' AS Low_7d,\n    '{{ $json.High_7d }}' AS High_7d,\n    '{{ $json.Position_In_7d_Range_Percent }}' AS Position_In_7d_Range_Percent,\n    '{{ $json.Trend_Label }}' AS Trend_Label,\n    '{{ $json.VIX }}' AS VIX,\n    '{{ $json.US10Y_Yield }}' AS US10Y_Yield,\n    '{{ $json.SP500_Change_24h_Percent }}' AS SP500_Change_24h_Percent,\n\n    CASE\n        WHEN EXISTS\n        (\n            SELECT 1\n            FROM dbo.Market_Signals\n            WHERE Source_URL = N'{{ $json.Source_URL.replace(/'/g, \"''\") }}'\n        )\n        THEN 1\n        ELSE 0\n    END AS Is_Duplicate;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        -80
+      ],
+      "id": "8b707fe7-514f-45e2-a154-7879f8002704",
+      "name": "Check Existing Source URLs",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const newArticles = items.filter(item => {\n  const isDuplicate = Number(item.json.Is_Duplicate || 0);\n  return isDuplicate === 0;\n});\n\nconst groups = {};\n\nfor (const item of newArticles) {\n  const symbol = String(item.json.Asset_Symbol || \"\").toUpperCase();\n\n  if (!symbol) {\n    continue;\n  }\n\n  if (!groups[symbol]) {\n    groups[symbol] = [];\n  }\n\n  groups[symbol].push(item);\n}\n\nconst output = [];\n\n// Raised from 3: Gemini is well under its daily quota, and all articles for\n// one asset go into a single Gemini call anyway (Build Signal AI Prompt\n// batches them), so a higher cap barely adds API cost - it mainly stops\n// genuinely new articles from being silently dropped on busy runs.\nconst MAX_ARTICLES_PER_RUN = 10;\n\nfor (const symbol of Object.keys(groups)) {\n  const topArticles = groups[symbol]\n    .sort((a, b) => {\n      const scoreA = Number(a.json.Article_Quality_Score || 0);\n      const scoreB = Number(b.json.Article_Quality_Score || 0);\n      return scoreB - scoreA;\n    })\n    .slice(0, MAX_ARTICLES_PER_RUN);\n\n  output.push(...topArticles);\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -80
+      ],
+      "id": "3983593f-b552-4e18-a988-e7e4b5ef7ad5",
+      "name": "Filter New Articles Only"
+    },
+    {
+      "parameters": {
+        "url": "https://nvidianews.nvidia.com/cats/press_release.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        -560
+      ],
+      "id": "6aeee0c9-bd23-4ad1-b562-03187d1a9f44",
+      "name": "RSS Nvidia",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://cointelegraph.com/rss/tag/bitcoin",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        -368
+      ],
+      "id": "b4456e74-fc43-405f-ab0d-b6fc097b1ff1",
+      "name": "RSS Bitcoin",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=nvidia+(export+OR+china+OR+tariff+OR+lawsuit+OR+antitrust+OR+ban)+when:2d&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        -176
+      ],
+      "id": "c73534ca-8046-4677-8ad1-097b3ea0d95d",
+      "name": "GoogleNewsNVDA",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Impact is measured from the moment a signal is saved, so an old item saved\n// today would be credited with today's price moves - keep only fresh news.\nconst MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst items = $input.all().filter(item => {\n  const published = new Date(item.json.isoDate || item.json.pubDate).getTime();\n  return Number.isFinite(published) && published >= cutoff;\n});\n\nreturn items.map(item => {\n  const j = item.json;\n\n  return {\n    json: {\n      Asset_Symbol: \"NVDA\",\n      asset_symbol: \"NVDA\",\n      asset_name: \"NVIDIA\",\n      asset_type: \"stock\",\n      keyword: \"nvidia\",\n\n      Article_Title: j.title || \"\",\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"NVIDIA Newsroom (Official)\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 100\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        -560
+      ],
+      "id": "acbb0d10-2769-41de-8a90-dfee74580487",
+      "name": "Normalize NVIDIA Newsroom"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Impact is measured from the moment a signal is saved, so an old item saved\n// today would be credited with today's price moves - keep only fresh news.\nconst MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\n// Price commentary (\"BTC price fails to break higher\") describes the move we\n// are trying to explain, not a cause of it - keeping it would make impact\n// statistics circular. Magazine pieces are weekly roundups of many topics.\nconst PRICE_TALK = /\\b(btc|bitcoin) price\\b|\\bprice (analysis|predictions?)\\b|\\b(weekly|daily|monthly) close\\b|\\bthings to know\\b|\\b(bulls|bears)\\b|\\ball[- ]time high\\b|\\brecord high\\b|\\b(could|may|will) (hit|reach|retest) \\$/i;\n\nconst items = $input.all().filter(item => {\n  const j = item.json;\n  const published = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(published) || published < cutoff) return false;\n  if (String(j.link || \"\").includes(\"/magazine/\")) return false;\n  return !PRICE_TALK.test(j.title || \"\");\n});\n\nreturn items.map(item => {\n  const j = item.json;\n\n  return {\n    json: {\n      Asset_Symbol: \"BTC\",\n      asset_symbol: \"BTC\",\n      asset_name: \"Bitcoin\",\n      asset_type: \"crypto\",\n      keyword: \"bitcoin\",\n\n      Article_Title: (j.title || \"\").trim(),\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"Cointelegraph\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 90\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        -368
+      ],
+      "id": "23a8db2f-4f7e-4ab5-a98d-5cc9fcd18505",
+      "name": "Normalize Cointelegraph BTC"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Outlets we trust and the quality score each gets. Anything not listed is dropped.\nconst SOURCE_SCORES = {\n  \"reuters\": 95, \"bloomberg\": 95, \"wall street journal\": 95, \"financial times\": 95,\n  \"cnbc\": 95, \"associated press\": 95, \"the information\": 95,\n  \"politico\": 90, \"new york times\": 90, \"barron's\": 90, \"nikkei\": 90,\n  \"marketwatch\": 85, \"axios\": 85, \"south china morning post\": 85, \"digitimes\": 85,\n  \"ars technica\": 80, \"tom's hardware\": 80, \"the register\": 80,\n  \"business insider\": 80, \"yahoo finance\": 80\n};\n\n// Google matches \"nvidia\" anywhere in the article text, so many results are\n// general China/Taiwan/AI stories that mention Nvidia only in passing. Keep a\n// headline only when it is clearly about Nvidia or a direct driver of it.\nconst NVDA_RELEVANT = /\\b(nvidia|nvda|jensen huang|blackwell|rubin|cuda|h20|h200|gb200|gb300|deepseek|ai chips?|chip exports?|export controls?)\\b/i;\n\nconst CONSUMER_NOISE = /\\b(rtx|geforce|gaming|gamers?|games?|micro center|laptops?)\\b/i;\n\n// Headlines that only report the price move itself are the effect we try to\n// explain, not a cause - keeping them would make impact statistics circular.\nconst PRICE_REPORT = /\\b(hits? (a |its )?(first |fresh |new )?record|record high|all[- ]time high|market (value|cap)|(shares?|stock) (rises?|falls?|jumps?|drops?|slides?|surges?|tumbles?|climbs?|gains?|sinks?))\\b/i;\n\nconst MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst output = [];\n\nfor (const item of $input.all()) {\n  const j = item.json;\n\n  const publishedMs = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(publishedMs) || publishedMs < cutoff) continue;\n\n  const rawTitle = j.title || \"\";\n  const cut = rawTitle.lastIndexOf(\" - \");\n  const headline = (cut > 0 ? rawTitle.slice(0, cut) : rawTitle).trim();\n  const source = (cut > 0 ? rawTitle.slice(cut + 3) : \"\").trim();\n\n  const sourceKey = Object.keys(SOURCE_SCORES).find(k => source.toLowerCase().includes(k));\n  if (!headline || !sourceKey) continue;\n  if (!NVDA_RELEVANT.test(headline)) continue;\n  if (CONSUMER_NOISE.test(headline) || PRICE_REPORT.test(headline)) continue;\n\n  output.push({\n    json: {\n      Asset_Symbol: \"NVDA\", asset_symbol: \"NVDA\", asset_name: \"NVIDIA\",\n      asset_type: \"stock\", keyword: \"nvidia\",\n      Article_Title: headline,\n      Article_Body: `${headline} (reported by ${source}). Headline only - the full article text is not available, so do not assume details beyond this headline.`,\n      Source_URL: j.link || \"\",\n      Source_Name: source,\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null, Source_Sentiment: null, Article_Relevance: null,\n      Article_Quality_Score: SOURCE_SCORES[sourceKey]\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        -176
+      ],
+      "id": "e9a48341-e6b0-4085-a239-264008bcb66c",
+      "name": "Normalize Google News NVDA"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Articles come from \"Filter New Articles Only\"; this node's own input is the\n// list of ongoing stories from \"Read Active Stories\" (one empty item when none).\nconst storyRows = $input.all().map(i => i.json).filter(r => r && r.Story);\nconst groups = {};\n\nfor (const item of $('Filter New Articles Only').all()) {\n  const j = item.json;\n\n  const symbol = String(\n    j.Asset_Symbol ||\n    j.asset_symbol ||\n    j.Symbol ||\n    j.symbol ||\n    \"\"\n  ).toUpperCase();\n\n  if (!symbol) {\n    continue;\n  }\n\n  if (!groups[symbol]) {\n    groups[symbol] = {\n      Asset_Symbol: symbol,\n\n      Price_Context: {\n        Current_Price: j.Current_Price ?? null,\n        Change_24h_Percent: j.Change_24h_Percent ?? null,\n        Change_7d_Percent: j.Change_7d_Percent ?? null,\n        Low_7d: j.Low_7d ?? null,\n        High_7d: j.High_7d ?? null,\n        Position_In_7d_Range_Percent: j.Position_In_7d_Range_Percent ?? null,\n        Trend_Label: j.Trend_Label ?? null,\n        VIX: j.VIX ?? null,\n        US10Y_Yield: j.US10Y_Yield ?? null,\n        SP500_Change_24h_Percent: j.SP500_Change_24h_Percent ?? null\n      },\n\n\n\n      Articles: []\n    };\n  }\n\n  groups[symbol].Articles.push({\n    Article_Title: j.Article_Title ?? j.title ?? \"\",\n    Article_Body: j.Article_Body ?? j.body ?? j.description ?? \"\",\n    Source_URL: j.Source_URL ?? j.url ?? \"\",\n    Source_Name: j.Source_Name ?? j.source ?? \"\",\n    Article_Quality_Score: j.Article_Quality_Score ?? j.quality_score ?? null,\n    Article_Published_At: j.Article_Published_At || null\n\n  });\n}\n\nreturn Object.values(groups).map(group => {\n  // Ongoing stories already on record for this asset (node \"Read Active\n  // Stories\"), so the AI reuses a label instead of inventing a new one for\n  // every headline about the same saga.\n  const activeStories = storyRows\n    .filter(r => r.Asset_Symbol === group.Asset_Symbol)\n    .slice(0, 30)\n    .map(r => `- \"${r.Story}\" (${r.Headlines} headlines, ${r.First_Seen} to ${r.Last_Seen})`)\n    .join(\"\\n\") || \"(none yet)\";\n\n  const aiInput = `\nYou are a financial market intelligence analyst.\n\nYou will receive one asset with:\n1. Asset_Symbol\n2. Price_Context\n3. Articles array\n\nAnalyze all articles together for this asset and return a JSON array of market signals.\n\nAsset Symbol:\n${group.Asset_Symbol}\n\nPrice Context:\n${JSON.stringify(group.Price_Context, null, 2)}\n\nArticles:\n${JSON.stringify(group.Articles, null, 2)}\n\nOngoing stories already seen for this asset in the last 14 days (label, how many headlines, first and last date):\n${activeStories}\n\n\nImportant rules:\n- Return ONLY valid JSON.\n- Do not return markdown.\n- Do not wrap the output in \\`\\`\\`json.\n- The output must be a JSON array.\n- Each article should produce one signal object.\n- If multiple articles discuss the same market driver, you may still return separate objects, but avoid repeating identical language.\n- Use the price context to explain whether the news aligns with current price pressure.\n- Keep every field concise but useful.\n- Do not invent facts that are not supported by the articles or price context.\n- This is NOT direct trading advice. Do NOT say Buy or Sell, and do not imply a trading action.\n\n\nVoice and style - read this carefully, it matters more than sounding \"professional\":\n\nYour reader is a smart person who casually follows crypto/stock news on their phone. They are NOT a\nfinance professional, a trader, or an analyst. They do not know what \"capex\", \"moat\", \"hyperscaler\",\n\"basis points\", \"YoY\", \"headwinds/tailwinds\", \"valuation multiple\", or \"frontier model\" mean, and they\nwill stop reading the moment they hit a word like that.\n\nRules, in priority order:\n1. Zero unexplained jargon. If a financial or technical term is unavoidable, replace it with a plain\n   phrase instead - e.g. instead of \"capex\" write \"money spent building things\"; instead of\n   \"hyperscaler\" write \"a big cloud company like Amazon or Google\"; instead of \"moat\" write \"an edge\n   rivals can't easily copy\"; instead of \"YoY\" write \"compared to last year\"; instead of \"frontier\n   model\" write \"top-tier AI model\" or just name it.\n2. Short sentences. Average under 18 words. One idea per sentence - if you feel a comma coming on to\n   bolt a technical qualifier onto a sentence, stop and write a second sentence instead.\n3. Lead every field with the single most concrete, human fact - a number, a name, an event - never\n   with a category label or a throat-clearing setup sentence (\"It is important to note that...\",\n   \"This suggests that...\", \"In conclusion...\", \"Overall,\").\n4. Write the way you would text a friend who has some money in this asset and just asked \"wait, why\n   did it move?\" - confident, direct, a little casual, zero condescension, zero corporate hedging.\n5. Vary sentence structure and opening words across the different fields; never start two fields the\n   same way.\n\nTwo required transformations - this is the bar to hit:\n\nBAD (jargon, textbook):\n\"The recent capex acceleration among hyperscalers reflects a structural tailwind for the company's\ndata center segment, reinforcing its competitive moat.\"\nGOOD (plain, concrete, human):\n\"Big cloud companies are spending more than ever building AI data centers - and most of that money\nflows straight to Nvidia. That's hard for any rival to compete with.\"\n\nBAD (jargon, textbook):\n\"Elevated Treasury yields present a macro headwind that could compress risk asset valuations in the\nnear term.\"\nGOOD (plain, concrete, human):\n\"Rising government bond rates are pulling money away from riskier bets like Bitcoin - when safer\ninvestments pay more, fewer people bother with the risky ones.\"\nRequired JSON output format:\n\n[\n  {\n    \"Asset_Symbol\": \"${group.Asset_Symbol}\",\n    \"Sentiment\": \"Bullish | Bearish | Mixed | Neutral\",\n    \"Importance\": \"High | Medium | Low\",\n    \"Summary\": \"Short summary of the article and market impact.\",\n    \"Market_State\": \"Explain current market state using price context.\",\n    \"Short_Term_View\": \"Expected short-term impact.\",\n    \"Long_Term_View\": \"Expected long-term impact.\",\n    \"Confidence\": \"0.00 to 1.00\",\n    \"Analyst_Summary\": \"Professional analyst-style explanation.\",\n    \"Market_Narrative\": \"Explain why this matters for price movement.\",\n    \"Source_URL\": \"Original article URL\",\n    \"Source_Name\": \"Original source name\",\n    \"Article_Title\": \"Original article title\",\n    \"News_Type\": \"One of the labels listed under Field guidance\",\n    \"Story\": \"Short label of the ongoing story, or empty\",\n    \"Related_Company\": \"Other company the article is mainly about, or empty\",\n    \"Relation\": \"Customer | Supplier | Competitor | Partner | Other | empty\"\n  }\n]\n\nField guidance:\n- Asset_Symbol must always equal the input Asset_Symbol.\n- Sentiment should reflect market impact, not just article tone.\n- Importance should consider article quality, source relevance, and price context.\n- Confidence must be a string or number between 0 and 1.\n- Source_URL, Source_Name, and Article_Title must come from the article.\n- News_Type must be exactly one of these labels - pick what the news is really about, not words that happen to appear in it (a company board reinstating its CEO is not \"Regulation / Political\" just because the word \"president\" appears):\n  \"Geopolitics / War\" = wars, conflicts, sanctions and tensions between countries;\n  \"Regulation / Political\" = laws, regulators, governments, courts, lawsuits, export rules, politicians;\n  \"Macro / Fed\" = interest rates, inflation, jobs, central banks, the wider economy;\n  \"Earnings / Guidance\" = a company's results, sales, profits or forecasts;\n  \"Corporate Deal\" = partnerships, acquisitions, contracts and investments between companies;\n  \"Institutional / ETF\" = funds, ETFs and big investors buying or selling;\n  \"Supply Chain\" = making or supplying chips and parts, factories, shortages;\n  \"Technology / Product\" = new products, chips, software, technical breakthroughs or flaws;\n  \"Market Structure\" = anything else - company leadership, price action, trading flows, general commentary.\n- Story is a short plain label (3 to 6 words) for the ongoing saga this headline belongs to, e.g. \"Huang leadership dispute\" or \"China chip export probe\". Reuse a label from the ongoing stories listed above ONLY when this headline is about the SAME saga: the same main people or companies AND the same underlying event (for example the same investigation, the same lawsuit, the same deal). Sharing a broad theme is NOT enough: a smuggling indictment is not \"Political donation scrutiny\", a trading-volume report is not \"Bitcoin quantum security upgrade\". When you reuse a label, copy it EXACTLY, character for character. If no listed story is clearly the same saga, start a new label - or use \"\" for a one-off headline. When in doubt, use \"\".\n- Related_Company: when the article is mainly about ANOTHER company (not ${group.Asset_Symbol} itself) whose news matters for ${group.Asset_Symbol}, give that company's common name (e.g. \"TSMC\", \"Microsoft\", \"AMD\", \"Strategy\", \"BlackRock\"). The company must be named in the headline or summary - never guess one. Otherwise \"\".\n- Relation: how Related_Company relates to ${group.Asset_Symbol}: \"Customer\" (buys its products), \"Supplier\" (makes parts or chips for it), \"Competitor\" (sells rival products), \"Partner\" (works with it), or \"Other\". Use \"\" when Related_Company is \"\".\n`.trim();\n\n  return {\n    json: {\n      ...group,\n      AI_Input: aiInput\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        -80
+      ],
+      "id": "454e34df-0b6f-408a-af8f-921470128647",
+      "name": "Build Signal AI Prompt"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One event reported by several outlets (or by the company and the press)\n// should become one signal - otherwise it is counted many times in the impact stats.\nconst STOPWORDS = new Set([\n  \"a\", \"an\", \"the\", \"of\", \"in\", \"into\", \"on\", \"to\", \"for\", \"by\", \"with\", \"and\", \"or\",\n  \"as\", \"at\", \"from\", \"its\", \"it\", \"is\", \"are\", \"was\", \"were\", \"be\", \"been\", \"over\",\n  \"after\", \"amid\", \"about\", \"says\", \"say\", \"said\", \"new\", \"now\", \"this\", \"that\", \"how\",\n  \"why\", \"what\", \"will\", \"could\", \"may\", \"can\", \"than\", \"more\", \"report\", \"reports\",\n  \"reported\", \"here\", \"just\"\n]);\nconst ASSET_WORDS = {\n  NVDA: [\"nvidia\", \"nvda\"],\n  BTC: [\"bitcoin\", \"btc\"]\n};\nconst SYNONYMS = {\n  arrest: \"charge\", arrested: \"charge\", arrests: \"charge\", charged: \"charge\",\n  charges: \"charge\", accused: \"charge\", indicted: \"charge\",\n  smuggling: \"smuggle\", smuggled: \"smuggle\", smuggles: \"smuggle\",\n  chips: \"chip\", gpu: \"chip\", gpus: \"chip\", server: \"chip\", servers: \"chip\",\n  hardware: \"chip\", semiconductor: \"chip\", semiconductors: \"chip\",\n  chinese: \"china\", beijing: \"china\",\n  aws: \"amazon\", alphabet: \"google\",\n  etfs: \"etf\", inflows: \"inflow\", outflows: \"outflow\",\n  buys: \"buy\", bought: \"buy\", purchase: \"buy\", purchases: \"buy\"\n};\n\nfunction signature(title, assetWords) {\n  const text = String(title).toLowerCase()\n    .replace(/\\$?(\\d+(?:\\.\\d+)?)\\s*(billion|bn|b)\\b/g, \"$1b\")\n    .replace(/\\$?(\\d+(?:\\.\\d+)?)\\s*(million|mn|m)\\b/g, \"$1m\")\n    .replace(/['’]s\\b/g, \"\")\n    .replace(/[^a-z0-9\\s]/g, \" \");\n\n  const tokens = new Set();\n  for (let word of text.split(/\\s+/)) {\n    if (word.length < 2 || STOPWORDS.has(word) || assetWords.has(word)) continue;\n    word = SYNONYMS[word] || word;\n    if (word.length > 3 && word.endsWith(\"s\") && !word.endsWith(\"ss\")) word = word.slice(0, -1);\n    tokens.add(SYNONYMS[word] || word);\n  }\n  return [...tokens];\n}\n\nfunction isSameEvent(a, b) {\n  const setB = new Set(b);\n  const shared = a.filter(t => setB.has(t)).length;\n  const smaller = Math.min(a.length, b.length);\n  return shared >= 3 && smaller > 0 && shared / smaller >= 0.5;\n}\n\n// Remembers events across runs (72h). Only persists when the workflow runs on\n// its own schedule - manual test runs start with an empty memory.\nconst memory = $getWorkflowStaticData(\"global\");\nconst WINDOW_MS = 72 * 60 * 60 * 1000;\nconst now = Date.now();\n\nconst byAsset = {};\nfor (const item of $input.all()) {\n  const symbol = String(item.json.Asset_Symbol || \"\").toUpperCase();\n  if (!symbol || !item.json.Article_Title) continue;\n  (byAsset[symbol] = byAsset[symbol] || []).push(item);\n}\n\nconst output = [];\n// Two of our queries can return the very same article in one run.\nconst emitted = new Set();\n\nfor (const [symbol, list] of Object.entries(byAsset)) {\n  const memoryKey = `eventMemory_${symbol}`;\n  const recent = (memory[memoryKey] || []).filter(e => now - e.ts < WINDOW_MS);\n  const assetWords = new Set(ASSET_WORDS[symbol] || []);\n\n  // Strongest source first, so each event is represented by its best outlet.\n  list.sort((a, b) =>\n    Number(b.json.Article_Quality_Score || 0) - Number(a.json.Article_Quality_Score || 0) ||\n    new Date(b.json.Article_Published_At || 0) - new Date(a.json.Article_Published_At || 0)\n  );\n\n  for (const item of list) {\n    const guid = item.json.Source_URL || item.json.Article_Title;\n    if (emitted.has(guid)) continue;\n    emitted.add(guid);\n    const tokens = signature(item.json.Article_Title, assetWords);\n    const matches = recent.filter(e => isSameEvent(e.tokens, tokens));\n    const seenSelf = matches.find(e => e.guid === guid);\n\n    if (seenSelf) {\n      // Same article as an earlier run - the DB duplicate check decides.\n      if (!seenSelf.dropped) output.push(item);\n      continue;\n    }\n\n    const isDuplicate = matches.length > 0;\n    recent.push({ guid, tokens, ts: now, dropped: isDuplicate });\n    if (!isDuplicate) output.push(item);\n  }\n\n  memory[memoryKey] = recent;\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        -176
+      ],
+      "id": "bde37496-ac7c-44f9-8a93-c6b2ce2d89ce",
+      "name": "Deduplicate News"
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q=bitcoin+(site:reuters.com+OR+site:bloomberg.com+OR+site:cnbc.com+OR+site:wsj.com+OR+site:ft.com+OR+site:coindesk.com+OR+site:theblock.co+OR+site:apnews.com)+-%22stock+price+today%22+when:1d&hl=en-US&gl=US&ceid=US:en\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        208
+      ],
+      "id": "fbc3bb96-9d4b-4be0-96c9-91afd7f96e3e",
+      "name": "GoogleNewsBTC",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Outlets we trust and the quality score each gets. The RSS query already\n// limits results to these sites; anything else is dropped.\nconst SOURCE_SCORES = {\n  \"reuters\": 95, \"bloomberg\": 95, \"wsj\": 95, \"wall street journal\": 95,\n  \"financial times\": 95, \"cnbc\": 95, \"associated press\": 95,\n  \"coindesk\": 90, \"the block\": 90\n};\n\n// The site filter still returns general market wraps and crypto-industry\n// chatter, so keep a headline only when it names Bitcoin directly, or names\n// crypto together with an event that moves the whole market (hack,\n// regulation, ETF flows, tax, Fed).\nconst BTC_DIRECT = /\\b(bitcoin|btc|ibit|microstrategy|saylor)\\b/i;\nconst CRYPTO_WORD = /\\bcrypto(currenc(y|ies))?\\b/i;\nconst MARKET_EVENT = /\\b(hack\\w*|attack\\w*|stolen|theft|exploit\\w*|drain\\w*|bans?|banned|sec|cftc|congress|senate|bill|law|regulat\\w*|etfs?|tax\\w*|treasury|fed|liquidat\\w*|reserve|seiz\\w*)\\b/i;\n\n// Topic pages and quote pages are not news events.\nconst PAGE_NOISE = /(trending news|latest updates|stock price today|\\bauthor\\b|converter|#)/i;\n\n// Price commentary describes the move we are trying to explain, not a cause\n// of it - keeping it would make impact statistics circular.\nconst PRICE_TALK = /\\b(btc|bitcoin) price\\b|\\bcurrent price\\b|\\bprice (analysis|predictions?)\\b|\\b(weekly|daily|monthly) close\\b|\\bthings to know\\b|\\b(bulls|bears)\\b|\\ball[- ]time high\\b|\\brecord high\\b|\\b(could|may|will) (hit|reach|retest) \\$/i;\n\nconst MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst output = [];\n\nfor (const item of $input.all()) {\n  const j = item.json;\n\n  const publishedMs = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(publishedMs) || publishedMs < cutoff) continue;\n\n  const rawTitle = j.title || \"\";\n  const cut = rawTitle.lastIndexOf(\" - \");\n  const headline = (cut > 0 ? rawTitle.slice(0, cut) : rawTitle).trim();\n  const source = (cut > 0 ? rawTitle.slice(cut + 3) : \"\").trim();\n\n  const sourceKey = Object.keys(SOURCE_SCORES).find(k => source.toLowerCase().includes(k));\n  if (!headline || !sourceKey) continue;\n\n  const relevant = BTC_DIRECT.test(headline) || (CRYPTO_WORD.test(headline) && MARKET_EVENT.test(headline));\n  if (!relevant || PAGE_NOISE.test(headline) || PRICE_TALK.test(headline)) continue;\n\n  output.push({\n    json: {\n      Asset_Symbol: \"BTC\", asset_symbol: \"BTC\", asset_name: \"Bitcoin\",\n      asset_type: \"crypto\", keyword: \"bitcoin\",\n      Article_Title: headline,\n      Article_Body: `${headline} (reported by ${source}). Headline only - the full article text is not available, so do not assume details beyond this headline.`,\n      Source_URL: j.link || \"\",\n      Source_Name: source,\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null, Source_Sentiment: null, Article_Relevance: null,\n      Article_Quality_Score: SOURCE_SCORES[sourceKey]\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        208
+      ],
+      "id": "87b12b13-d920-4694-98bd-d6786b9514ca",
+      "name": "Normalize Google News BTC"
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q=(capex+OR+%22capital+spending%22+OR+%22data+center%22+OR+%22data+centers%22+OR+%22AI+chips%22+OR+%22AI+chip%22+OR+GPUs+OR+%22AI+infrastructure%22)+(site:reuters.com+OR+site:bloomberg.com+OR+site:cnbc.com+OR+site:wsj.com+OR+site:ft.com+OR+site:theinformation.com+OR+site:barrons.com+OR+site:apnews.com)+-%22stock+price+today%22+when:1d&hl=en-US&gl=US&ceid=US:en\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        400
+      ],
+      "id": "ea77a711-4bca-4c8b-9f53-35f4912390dd",
+      "name": "GoogleNewsNVDADemand",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nvidia's price depends on news that often never names Nvidia: what its\n// customers spend on AI data centers, what rivals win, and what its\n// suppliers report. The RSS query is limited to these outlets.\nconst SOURCE_SCORES = {\n  \"reuters\": 95, \"bloomberg\": 95, \"wsj\": 95, \"wall street journal\": 95,\n  \"financial times\": 95, \"cnbc\": 95, \"associated press\": 95, \"the information\": 95,\n  \"barron's\": 90\n};\n\nconst NVIDIA = /\\b(nvidia|nvda|jensen huang)\\b/i;\n// Hardware demand itself - relevant whoever the headline is about.\nconst AI_HARDWARE = /\\b(gpus?|ai chips?|chipmakers?|semiconductors?|hbm|memory chips?|ai servers?|computing power|accelerators?)\\b/i;\n// Big buyers, rivals and suppliers - relevant when the headline is about\n// their spending, orders or results.\nconst PLAYERS = /\\b(microsoft|alphabet|google|amazon|aws|meta|oracle|openai|anthropic|xai|spacex|coreweave|amd|broadcom|tsmc|intel|samsung|sk hynix|micron|super micro|dell|foxconn|hon hai|softbank|stargate|arm)\\b/i;\nconst SPENDING = /\\b(data cent(er|re)s?|capex|capital (spending|expenditure)|ai infrastructure|ai spending|revenue|profits?|orders?|deals?|financing|debt)\\b/i;\n\n// Columns, stock-pick shows, investing-club digests (\"..., Plus, ...\") and\n// market wraps are opinions about many stocks, not events.\nconst NOT_AN_EVENT = /\\b(cramer|commentary|opinion|breakingviews|newsletter|roundup|market talk|trading day|analyst calls|biggest moves|stocks? making)\\b|\\bplus, /i;\nconst CONSUMER_NOISE = /\\b(rtx|geforce|gaming|gamers?|games?|laptops?|iphone)\\b/i;\n\n// Headlines that only report the price move itself are the effect we try to\n// explain, not a cause - keeping them would make impact statistics circular.\nconst PRICE_REPORT = /\\b(hits? (a |its )?(first |fresh |new )?record|record high|all[- ]time high|market (value|cap)|(shares?|stock) (rises?|falls?|jumps?|drops?|slides?|surges?|tumbles?|climbs?|gains?|sinks?))\\b/i;\n\nconst MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst output = [];\n\nfor (const item of $input.all()) {\n  const j = item.json;\n\n  const publishedMs = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(publishedMs) || publishedMs < cutoff) continue;\n\n  const rawTitle = j.title || \"\";\n  const cut = rawTitle.lastIndexOf(\" - \");\n  const headline = (cut > 0 ? rawTitle.slice(0, cut) : rawTitle).trim();\n  const source = (cut > 0 ? rawTitle.slice(cut + 3) : \"\").trim();\n\n  const sourceKey = Object.keys(SOURCE_SCORES).find(k => source.toLowerCase().includes(k));\n  if (!headline || !sourceKey) continue;\n\n  const relevant = NVIDIA.test(headline) || AI_HARDWARE.test(headline) ||\n    (PLAYERS.test(headline) && SPENDING.test(headline));\n  if (!relevant) continue;\n  if (NOT_AN_EVENT.test(headline) || CONSUMER_NOISE.test(headline) || PRICE_REPORT.test(headline)) continue;\n\n  output.push({\n    json: {\n      Asset_Symbol: \"NVDA\", asset_symbol: \"NVDA\", asset_name: \"NVIDIA\",\n      asset_type: \"stock\", keyword: \"nvidia\",\n      Article_Title: headline,\n      Article_Body: `${headline} (reported by ${source}). Headline only - the full article text is not available, so do not assume details beyond this headline. This may be about a customer, rival or supplier of Nvidia - judge its effect on Nvidia, not on the company named.`,\n      Source_URL: j.link || \"\",\n      Source_Name: source,\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null, Source_Sentiment: null, Article_Relevance: null,\n      Article_Quality_Score: SOURCE_SCORES[sourceKey]\n    }\n  });\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        400
+      ],
+      "id": "d80d26c8-806c-4782-9deb-d1ea305b92ee",
+      "name": "Normalize NVDA Demand News"
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"News Merge with Prices\" is set to always output something, even when there\n// is no fresh news this run. When that happens it emits one placeholder item\n// with every field missing - which downstream nodes then insert as the\n// literal string \"undefined\" (an \"UNDEFINED\" asset/signal in the DB, like\n// Market_Signals ID 1205). Drop anything that isn't a real article before it\n// reaches the SQL/AI steps.\nreturn $input.all().filter(item => {\n  const j = item.json;\n  return j.Asset_Symbol && j.Article_Title && j.Source_URL;\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        -80
+      ],
+      "id": "18fa4f09-2f71-4441-8576-fa9a888f4507",
+      "name": "Guard Valid News Items"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "=Asset_Symbol",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1440,
+        -752
+      ],
+      "id": "b3a217b0-338e-4d42-8856-f8e3d304b2bc",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "url": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        608
+      ],
+      "id": "224b4343-220c-4c8a-bfb9-a61cba3d83cd",
+      "name": "RSS CoinDesk",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://decrypt.co/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        768
+      ],
+      "id": "aeb7b7d8-c9ab-491d-a8ba-04a0c9880b0c",
+      "name": "RSS Decrypt",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst PRICE_TALK = /\\b(btc|bitcoin) price\\b|\\bprice (analysis|predictions?)\\b|\\b(weekly|daily|monthly) close\\b|\\bthings to know\\b|\\b(bulls|bears)\\b|\\ball[- ]time high\\b|\\brecord high\\b|\\b(could|may|will) (hit|reach|retest) \\$/i;\n\n// These are general crypto-news feeds, not Bitcoin feeds: without this check\n// every article (prediction markets, AI IPOs, other coins, even Nvidia) was\n// filed as Bitcoin news. Keep a headline only if it is about Bitcoin itself,\n// a macro release that moves it, or a market-wide crypto event (regulation,\n// hacks, sell-offs, fund flows). Tested on 388 real headlines from Nov 2026.\nconst BITCOIN = /\\b(bitcoin|bitcion|btc|satoshi|hash ?rate|halving|lightning network|ordinals|saylor|microstrategy|mstr|metaplanet|ibit|miners?|mining)\\b/i;\nconst MACRO = /\\b(cpi|fomc|pce|jobs report|payrolls|inflation|interest rates?|rate cuts?|rate hikes?)\\b/i;\nconst CRYPTO_WIDE = /\\b(crypto\\w*|digital[- ]assets?|stablecoins?|binance|coinbase|kraken)\\b/i;\nconst MARKET_MOVER = /\\b(sec|cftc|congress|senate|bill|act|law|laws|rules?|regulat\\w*|crackdown|ban|bans|banned|tax\\w*|hack\\w*|exploit\\w*|breach\\w*|halt\\w*|suspen\\w*|freez\\w*|withdrawals?|liquidat\\w*|sell-?off|crash\\w*|plung\\w*|surg\\w*|rall(y|ies|ied)|drop\\w*|fall\\w*|tumbl\\w*|slump\\w*|soar\\w*|jump\\w*|inflows?|outflows?|fed|federal reserve|tariffs?|white house|trump|election\\w*|quantum)\\b/i;\nconst OFF_TOPIC = /prediction markets?|kalshi|polymarket|event contracts?|sports bet/i;\nconst isAboutBitcoin = t =>\n  BITCOIN.test(t) || MACRO.test(t) ||\n  (CRYPTO_WIDE.test(t) && MARKET_MOVER.test(t) && !OFF_TOPIC.test(t));\n\n\nconst items = $input.all().filter(item => {\n  const j = item.json;\n  const published = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(published) || published < cutoff) return false;\n  const title = j.title || \"\";\n  return !PRICE_TALK.test(title) && isAboutBitcoin(title);\n});\n\nreturn items.map(item => {\n  const j = item.json;\n  return {\n    json: {\n      Asset_Symbol: \"BTC\",\n      asset_symbol: \"BTC\",\n      asset_name: \"Bitcoin\",\n      asset_type: \"crypto\",\n      keyword: \"bitcoin\",\n      Article_Title: (j.title || \"\").trim(),\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"Decrypt\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 88\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        768
+      ],
+      "id": "cedbfc3d-4fd5-4595-991c-e8622fd92dc2",
+      "name": "Normalize Decrypt BTC"
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst PRICE_TALK = /\\b(btc|bitcoin) price\\b|\\bprice (analysis|predictions?)\\b|\\b(weekly|daily|monthly) close\\b|\\bthings to know\\b|\\b(bulls|bears)\\b|\\ball[- ]time high\\b|\\brecord high\\b|\\b(could|may|will) (hit|reach|retest) \\$/i;\n\n// These are general crypto-news feeds, not Bitcoin feeds: without this check\n// every article (prediction markets, AI IPOs, other coins, even Nvidia) was\n// filed as Bitcoin news. Keep a headline only if it is about Bitcoin itself,\n// a macro release that moves it, or a market-wide crypto event (regulation,\n// hacks, sell-offs, fund flows). Tested on 388 real headlines from Nov 2026.\nconst BITCOIN = /\\b(bitcoin|bitcion|btc|satoshi|hash ?rate|halving|lightning network|ordinals|saylor|microstrategy|mstr|metaplanet|ibit|miners?|mining)\\b/i;\nconst MACRO = /\\b(cpi|fomc|pce|jobs report|payrolls|inflation|interest rates?|rate cuts?|rate hikes?)\\b/i;\nconst CRYPTO_WIDE = /\\b(crypto\\w*|digital[- ]assets?|stablecoins?|binance|coinbase|kraken)\\b/i;\nconst MARKET_MOVER = /\\b(sec|cftc|congress|senate|bill|act|law|laws|rules?|regulat\\w*|crackdown|ban|bans|banned|tax\\w*|hack\\w*|exploit\\w*|breach\\w*|halt\\w*|suspen\\w*|freez\\w*|withdrawals?|liquidat\\w*|sell-?off|crash\\w*|plung\\w*|surg\\w*|rall(y|ies|ied)|drop\\w*|fall\\w*|tumbl\\w*|slump\\w*|soar\\w*|jump\\w*|inflows?|outflows?|fed|federal reserve|tariffs?|white house|trump|election\\w*|quantum)\\b/i;\nconst OFF_TOPIC = /prediction markets?|kalshi|polymarket|event contracts?|sports bet/i;\nconst isAboutBitcoin = t =>\n  BITCOIN.test(t) || MACRO.test(t) ||\n  (CRYPTO_WIDE.test(t) && MARKET_MOVER.test(t) && !OFF_TOPIC.test(t));\n\n\nconst items = $input.all().filter(item => {\n  const j = item.json;\n  const published = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(published) || published < cutoff) return false;\n  const title = j.title || \"\";\n  return !PRICE_TALK.test(title) && isAboutBitcoin(title);\n});\n\nreturn items.map(item => {\n  const j = item.json;\n  return {\n    json: {\n      Asset_Symbol: \"BTC\",\n      asset_symbol: \"BTC\",\n      asset_name: \"Bitcoin\",\n      asset_type: \"crypto\",\n      keyword: \"bitcoin\",\n      Article_Title: (j.title || \"\").trim(),\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"CoinDesk\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 90\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        608
+      ],
+      "id": "6aa9c395-8154-4692-b7d6-0d32e4d7873c",
+      "name": "Normalize CoinDesk BTC"
+    },
+    {
+      "parameters": {
+        "url": "https://www.theblock.co/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        944
+      ],
+      "id": "a59a972c-679b-49e5-8723-7658bc548cca",
+      "name": "RSS The Block",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\nconst PRICE_TALK = /\\b(btc|bitcoin) price\\b|\\bprice (analysis|predictions?)\\b|\\b(weekly|daily|monthly) close\\b|\\bthings to know\\b|\\b(bulls|bears)\\b|\\ball[- ]time high\\b|\\brecord high\\b|\\b(could|may|will) (hit|reach|retest) \\$/i;\n\n// These are general crypto-news feeds, not Bitcoin feeds: without this check\n// every article (prediction markets, AI IPOs, other coins, even Nvidia) was\n// filed as Bitcoin news. Keep a headline only if it is about Bitcoin itself,\n// a macro release that moves it, or a market-wide crypto event (regulation,\n// hacks, sell-offs, fund flows). Tested on 388 real headlines from Nov 2026.\nconst BITCOIN = /\\b(bitcoin|bitcion|btc|satoshi|hash ?rate|halving|lightning network|ordinals|saylor|microstrategy|mstr|metaplanet|ibit|miners?|mining)\\b/i;\nconst MACRO = /\\b(cpi|fomc|pce|jobs report|payrolls|inflation|interest rates?|rate cuts?|rate hikes?)\\b/i;\nconst CRYPTO_WIDE = /\\b(crypto\\w*|digital[- ]assets?|stablecoins?|binance|coinbase|kraken)\\b/i;\nconst MARKET_MOVER = /\\b(sec|cftc|congress|senate|bill|act|law|laws|rules?|regulat\\w*|crackdown|ban|bans|banned|tax\\w*|hack\\w*|exploit\\w*|breach\\w*|halt\\w*|suspen\\w*|freez\\w*|withdrawals?|liquidat\\w*|sell-?off|crash\\w*|plung\\w*|surg\\w*|rall(y|ies|ied)|drop\\w*|fall\\w*|tumbl\\w*|slump\\w*|soar\\w*|jump\\w*|inflows?|outflows?|fed|federal reserve|tariffs?|white house|trump|election\\w*|quantum)\\b/i;\nconst OFF_TOPIC = /prediction markets?|kalshi|polymarket|event contracts?|sports bet/i;\nconst isAboutBitcoin = t =>\n  BITCOIN.test(t) || MACRO.test(t) ||\n  (CRYPTO_WIDE.test(t) && MARKET_MOVER.test(t) && !OFF_TOPIC.test(t));\n\n\nconst items = $input.all().filter(item => {\n  const j = item.json;\n  const published = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(published) || published < cutoff) return false;\n  const title = j.title || \"\";\n  return !PRICE_TALK.test(title) && isAboutBitcoin(title);\n});\n\nreturn items.map(item => {\n  const j = item.json;\n  return {\n    json: {\n      Asset_Symbol: \"BTC\",\n      asset_symbol: \"BTC\",\n      asset_name: \"Bitcoin\",\n      asset_type: \"crypto\",\n      keyword: \"bitcoin\",\n      Article_Title: (j.title || \"\").trim(),\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"The Block\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 90\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        944
+      ],
+      "id": "b73027be-c0d1-4311-a36c-3afdffef6f5a",
+      "name": "Normalize The Block BTC"
+    },
+    {
+      "parameters": {
+        "url": "https://seekingalpha.com/api/sa/combined/NVDA.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        1120
+      ],
+      "id": "30598125-8f51-46dc-8668-290142afaf15",
+      "name": "RSS Seeking Alpha NVDA",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_AGE_HOURS = 24;\nconst cutoff = Date.now() - MAX_AGE_HOURS * 60 * 60 * 1000;\n\n// Headlines that only report the price move itself are the effect we try to\n// explain, not a cause - keeping them would make impact statistics circular.\nconst PRICE_REPORT = /\\b(hits? (a |its )?(first |fresh |new )?record|record high|all[- ]time high|market (value|cap)|(shares?|stock) (rises?|falls?|jumps?|drops?|slides?|surges?|tumbles?|climbs?|gains?|sinks?))\\b/i;\n\nconst items = $input.all().filter(item => {\n  const j = item.json;\n  const published = new Date(j.isoDate || j.pubDate).getTime();\n  if (!Number.isFinite(published) || published < cutoff) return false;\n  return !PRICE_REPORT.test(j.title || \"\");\n});\n\nreturn items.map(item => {\n  const j = item.json;\n  return {\n    json: {\n      Asset_Symbol: \"NVDA\",\n      asset_symbol: \"NVDA\",\n      asset_name: \"NVIDIA\",\n      asset_type: \"stock\",\n      keyword: \"nvidia\",\n      Article_Title: (j.title || \"\").trim(),\n      Article_Body: j.contentSnippet || j.content || \"\",\n      Source_URL: j.link || \"\",\n      Source_Name: \"Seeking Alpha\",\n      Article_Published_At: j.isoDate || j.pubDate || null,\n      Article_URI: j.guid || j.link || null,\n      Event_URI: null,\n      Source_Sentiment: null,\n      Article_Relevance: null,\n      Article_Quality_Score: 85\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1664,
+        1120
+      ],
+      "id": "29cb40a5-584b-4ee1-b6f8-536f449338ed",
+      "name": "Normalize Seeking Alpha NVDA"
+    },
+    {
+      "id": "99cebd44-da99-4a1f-baed-232b89571529",
+      "name": "Hourly Mood Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        -892
+      ],
+      "parameters": {
+        "jsCode": "// The mood summary only needs refreshing about once an hour per asset, but\n// this workflow runs every 3 minutes. Calling the mood AI on every run used\n// up the free Gemini quota within an hour of each daily reset, so each asset\n// is let through at most once an hour after its last SAVED summary. Each asset\n// keeps its own clock.\n//\n// The \"saved\" time is written by the node \"Mark Mood Saved\" after the row is\n// in Market_Mood, not here. So when the AI call fails (for example Google is\n// briefly unavailable) the hour is not lost: the asset is tried again after\n// 5, 10, 20, 40 minutes, then hourly - spaced out so an exhausted daily quota\n// is not hammered every 3 minutes.\n// Every 2 hours, not hourly (2026-12-10): the main mood model's free tier allows only\n// 20 requests a day, and hourly for two assets needs up to 48. When it is used up the\n// AI node falls back to the lighter model, so a summary is never skipped.\nconst HOURLY_MINUTES = 119;\nconst RETRY_AFTER_MINUTES = [5, 10, 20, 40];\nconst MINUTE = 60 * 1000;\n\nconst memory = $getWorkflowStaticData('global');\nmemory.lastMoodRunAtByAsset = memory.lastMoodRunAtByAsset || {};\nmemory.lastMoodAttemptAtByAsset = memory.lastMoodAttemptAtByAsset || {};\nmemory.moodAttemptsSinceSaveByAsset = memory.moodAttemptsSinceSaveByAsset || {};\n\nfunction timeOf(text) {\n  const t = text ? Date.parse(text) : NaN;\n  return Number.isFinite(t) ? t : 0;\n}\n\nconst now = Date.now();\nconst due = [];\n\nfor (const item of $input.all()) {\n  const asset = item.json.Asset_Symbol;\n  // Falls back to the old shared clock the first time an asset is seen.\n  const lastSaved = timeOf(memory.lastMoodRunAtByAsset[asset] || memory.lastMoodRunAt);\n  const lastAttempt = timeOf(memory.lastMoodAttemptAtByAsset[asset]);\n  const unsavedAttempts = memory.moodAttemptsSinceSaveByAsset[asset] || 0;\n\n  let isDue;\n  if (unsavedAttempts === 0) {\n    isDue = now - lastSaved >= HOURLY_MINUTES * MINUTE;\n  } else {\n    const wait = RETRY_AFTER_MINUTES[unsavedAttempts - 1] || HOURLY_MINUTES;\n    isDue = now - lastAttempt >= wait * MINUTE;\n  }\n\n  if (isDue) {\n    memory.lastMoodAttemptAtByAsset[asset] = new Date(now).toISOString();\n    memory.moodAttemptsSinceSaveByAsset[asset] = unsavedAttempts + 1;\n    due.push(item);\n  }\n}\n\nreturn due;\n"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH latest AS (\n    SELECT Asset_Symbol, Market_Mood, Mood_Sentiment, Confidence, What_Happened,\n           Biggest_Risk, Biggest_Opportunity, What_To_Watch_Next, Record_Time, Watch_Items_JSON,\n           ROW_NUMBER() OVER (PARTITION BY Asset_Symbol ORDER BY ID DESC) AS rn\n    FROM dbo.Market_Mood\n    WHERE Mood_Sentiment IN ('Bullish', 'Bearish', 'Mixed', 'Neutral') AND Is_Excluded = 0\n),\ndaily AS (\n    SELECT Asset_Symbol, Mood_Sentiment, Confidence, Record_Time,\n           ROW_NUMBER() OVER (PARTITION BY Asset_Symbol, CAST(Record_Time AS date) ORDER BY ID DESC) AS rn_day\n    FROM dbo.Market_Mood\n    WHERE Mood_Sentiment IN ('Bullish', 'Bearish', 'Mixed', 'Neutral')\n      AND Record_Time <= DATEADD(HOUR, -24, GETDATE())\n      AND Record_Time >= DATEADD(DAY, -10, GETDATE())\n),\nscored AS (\n    SELECT d.Asset_Symbol, d.Mood_Sentiment, d.Confidence, d.Record_Time,\n           CAST(ROUND((p1.Price - p0.Price) / p0.Price * 100, 1) AS decimal(6, 1)) AS Move_Pct\n    FROM daily d\n    CROSS APPLY (SELECT TOP 1 Price FROM dbo.Market_Prices\n                 WHERE Asset_Symbol = d.Asset_Symbol AND Record_Time <= d.Record_Time\n                 ORDER BY Record_Time DESC) p0\n    CROSS APPLY (SELECT TOP 1 Price FROM dbo.Market_Prices\n                 WHERE Asset_Symbol = d.Asset_Symbol AND Record_Time <= DATEADD(HOUR, 24, d.Record_Time)\n                 ORDER BY Record_Time DESC) p1\n    WHERE d.rn_day = 1\n),\njudged AS (\n    SELECT *,\n           CASE\n               WHEN Mood_Sentiment IN ('Mixed', 'Neutral') THEN 'no direction called'\n               WHEN ABS(Move_Pct) < 1 THEN 'price barely moved'\n               WHEN (Mood_Sentiment = 'Bullish' AND Move_Pct > 0) OR (Mood_Sentiment = 'Bearish' AND Move_Pct < 0) THEN 'RIGHT'\n               ELSE 'WRONG'\n           END AS Verdict\n    FROM scored\n)\nSELECT l.Asset_Symbol,\n       CONCAT(\n           'Written ', FORMAT(l.Record_Time, 'MMM d HH:mm'), ' - mood \"', l.Market_Mood, '\", call ', l.Mood_Sentiment,\n           ' at ', CAST(ROUND(l.Confidence * 100, 0) AS int), '% confidence.', CHAR(10),\n           'What happened: ', l.What_Happened, CHAR(10),\n           'Biggest risk: ', l.Biggest_Risk, CHAR(10),\n           'Biggest opportunity: ', l.Biggest_Opportunity, CHAR(10),\n           'Watch next: ', l.What_To_Watch_Next\n       ) AS Previous_Summary,\n       l.Watch_Items_JSON AS Previous_Watch_Items,\n       (SELECT STRING_AGG(CONCAT(FORMAT(j.Record_Time, 'MMM d'), ': you said ', j.Mood_Sentiment, ' (',\n                                 CAST(ROUND(j.Confidence * 100, 0) AS int), '%) - price then moved ',\n                                 CASE WHEN j.Move_Pct > 0 THEN '+' ELSE '' END, j.Move_Pct, '% in 24h -> ', j.Verdict),\n                          CHAR(10)) WITHIN GROUP (ORDER BY j.Record_Time)\n        FROM judged j WHERE j.Asset_Symbol = l.Asset_Symbol) AS Forecast_History,\n       (SELECT COUNT(*) FROM judged j WHERE j.Asset_Symbol = l.Asset_Symbol AND j.Verdict = 'RIGHT') AS Forecast_Right,\n       (SELECT COUNT(*) FROM judged j WHERE j.Asset_Symbol = l.Asset_Symbol AND j.Verdict = 'WRONG') AS Forecast_Wrong\nFROM latest l\nWHERE l.rn = 1;\n",
+        "options": {}
+      },
+      "name": "Read Mood Feedback",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -1218,
+        -732
+      ],
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "id": "34e81eb3-69f9-4cc1-9bd0-df9dac8bb459"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs after Microsoft SQL2 has saved the mood rows. Only now does an asset's\n// hourly clock restart, so a failed or unparseable AI answer is retried soon\n// instead of waiting a full hour (see \"Hourly Mood Gate\").\nconst memory = $getWorkflowStaticData('global');\nmemory.lastMoodRunAtByAsset = memory.lastMoodRunAtByAsset || {};\nmemory.lastMoodAttemptAtByAsset = memory.lastMoodAttemptAtByAsset || {};\nmemory.moodAttemptsSinceSaveByAsset = memory.moodAttemptsSinceSaveByAsset || {};\n\nfor (const item of $('Data Preparation for Market_Mood SQL').all()) {\n  const asset = item.json.Asset_Symbol;\n  if (!asset || item.json.Market_Mood === 'Parsing Failed') continue;\n  // The hour counts from when this attempt started, keeping the cadence steady.\n  memory.lastMoodRunAtByAsset[asset] =\n    memory.lastMoodAttemptAtByAsset[asset] || new Date().toISOString();\n  memory.moodAttemptsSinceSaveByAsset[asset] = 0;\n}\n\nreturn [];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -752
+      ],
+      "id": "65f15be7-704f-4bd0-a6df-1f4a063bfdbe",
+      "name": "Mark Mood Saved"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Ongoing stories for the signal AI to reuse (see Build Signal AI Prompt).\nSELECT TOP 60 Asset_Symbol, Story, COUNT(*) AS Headlines,\n       CONVERT(varchar(10), MIN(COALESCE(Published_Time, Record_Time)), 23) AS First_Seen,\n       CONVERT(varchar(10), MAX(COALESCE(Published_Time, Record_Time)), 23) AS Last_Seen\nFROM [BTC-NVDA-Dashoard].[dbo].[Market_Signals]\nWHERE Story IS NOT NULL AND Story <> N''\n  AND COALESCE(Published_Time, Record_Time) >= DATEADD(day, -14, GETDATE())\nGROUP BY Asset_Symbol, Story\nORDER BY MAX(COALESCE(Published_Time, Record_Time)) DESC",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        80
+      ],
+      "id": "a7445e7b-0786-4f94-83bc-6991ae2bce9b",
+      "name": "Read Active Stories",
+      "credentials": {
+        "microsoftSql": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "SQL Server (your connection)"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 8192
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -768,
+        -408
+      ],
+      "id": "a9bdd685-1ac8-45b6-ad4d-c3fc5faaf150",
+      "name": "Google Gemini Chat Model (fallback)",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Google Gemini API (your key)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Microsoft SQL1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Recent Market Signals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Nvidia",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Bitcoin",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GoogleNewsNVDA",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GoogleNewsBTC",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GoogleNewsNVDADemand",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS CoinDesk",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Decrypt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS The Block",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Seeking Alpha NVDA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Microsoft SQL1": {
+      "main": [
+        [
+          {
+            "node": "News Merge with Prices ",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Data preparation for sql": {
+      "main": [
+        [
+          {
+            "node": "Microsoft SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BTC&NVDA Merge": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "News Merge with Prices ": {
+      "main": [
+        [
+          {
+            "node": "Guard Valid News Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Parse Ai Impact Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Ai Impact Output": {
+      "main": [
+        [
+          {
+            "node": "Data preparation for sql",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recent Market Signals": {
+      "main": [
+        [
+          {
+            "node": "Group Signals By Asset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group Signals By Asset": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Mood AI Input": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Merge Mood AI With Original Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Mood AI With Original Data": {
+      "main": [
+        [
+          {
+            "node": "Parse Mood Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Mood Output": {
+      "main": [
+        [
+          {
+            "node": "Data Preparation for Market_Mood SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Preparation for Market_Mood SQL": {
+      "main": [
+        [
+          {
+            "node": "Microsoft SQL2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Source URLs": {
+      "main": [
+        [
+          {
+            "node": "Filter New Articles Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New Articles Only": {
+      "main": [
+        [
+          {
+            "node": "Read Active Stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Nvidia": {
+      "main": [
+        [
+          {
+            "node": "Normalize NVIDIA Newsroom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Bitcoin": {
+      "main": [
+        [
+          {
+            "node": "Normalize Cointelegraph BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GoogleNewsNVDA": {
+      "main": [
+        [
+          {
+            "node": "Normalize Google News NVDA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize NVIDIA Newsroom": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Cointelegraph BTC": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Normalize Google News NVDA": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Build Signal AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate News": {
+      "main": [
+        [
+          {
+            "node": "News Merge with Prices ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GoogleNewsBTC": {
+      "main": [
+        [
+          {
+            "node": "Normalize Google News BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Google News BTC": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "GoogleNewsNVDADemand": {
+      "main": [
+        [
+          {
+            "node": "Normalize NVDA Demand News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize NVDA Demand News": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Guard Valid News Items": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Source URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Hourly Mood Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS CoinDesk": {
+      "main": [
+        [
+          {
+            "node": "Normalize CoinDesk BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Decrypt": {
+      "main": [
+        [
+          {
+            "node": "Normalize Decrypt BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS The Block": {
+      "main": [
+        [
+          {
+            "node": "Normalize The Block BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Seeking Alpha NVDA": {
+      "main": [
+        [
+          {
+            "node": "Normalize Seeking Alpha NVDA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize CoinDesk BTC": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Normalize Decrypt BTC": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "Normalize The Block BTC": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 7
+          }
+        ]
+      ]
+    },
+    "Normalize Seeking Alpha NVDA": {
+      "main": [
+        [
+          {
+            "node": "BTC&NVDA Merge",
+            "type": "main",
+            "index": 8
+          }
+        ]
+      ]
+    },
+    "Hourly Mood Gate": {
+      "main": [
+        [
+          {
+            "node": "Read Mood Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Mood Feedback": {
+      "main": [
+        [
+          {
+            "node": "Prepare Mood AI Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Microsoft SQL2": {
+      "main": [
+        [
+          {
+            "node": "Mark Mood Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Active Stories": {
+      "main": [
+        [
+          {
+            "node": "Build Signal AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model (fallback)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

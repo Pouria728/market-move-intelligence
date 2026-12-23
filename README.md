@@ -109,7 +109,7 @@ News sources (RSS feeds)          Live prices + macro data
                                                           React dashboard (this repo)
 ```
 
-1. An **n8n workflow** (not included in this repo - it's tied to personal infrastructure) pulls fresh headlines from a dozen+ RSS feeds, dedupes them, and sends each one to **Gemini** for classification (sentiment, importance, category) and - periodically - a synthesized "state of the asset right now" read across the last 48 hours of signals.
+1. An **n8n workflow** ([`n8n/workflow.json`](n8n/workflow.json), with personal details removed - see [its README](n8n/README.md)) pulls fresh headlines from a dozen+ RSS feeds, dedupes them, and sends each one to **Gemini** for classification (sentiment, importance, category) and - periodically - a synthesized "state of the asset right now" read across the last 48 hours of signals.
 2. Real price ticks (collected independently every 10 minutes) and macro indicators (S&P 500, Nasdaq, VIX, Treasury yields) land in **SQL Server** alongside the AI's output.
 3. A **FastAPI backend** (`backend/`) measures each headline's actual price reaction against the real price history, computes benchmark-adjusted moves, and aggregates everything into a track record.
 4. This **React frontend** renders all of it as one coherent, honest read per asset - never a raw number without a sentence explaining what it means.
@@ -178,7 +178,7 @@ Being upfront about the current state, not just the highlights:
 
 - **Tests cover the measurement logic, not the whole app.** The 172 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
-- **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
+- **Part of the data pipeline runs outside this repo.** The n8n workflow is included ([`n8n/`](n8n/README.md), credentials removed), but the scheduled price collectors run as separate scripts on the machine that hosts it.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.
 
 ## License
