@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Explain from "./Explain";
-import { getAlignment, getCrowdMood, getMoneyFlow } from "../api/dashboardApi";
+import { getAlignment, getCrowdMood, getLeverage, getMoneyFlow } from "../api/dashboardApi";
 import FearGreedMeter from "./FearGreedMeter";
 import { ActivityMeter, FALL_COLOR, MiniTable, RISE_COLOR, SplitBar } from "./PulseVisuals";
 import { fearGreedText, moneyFlowText, spanText, stocktwitsText } from "../utils/pulseFormat";
@@ -153,6 +153,83 @@ function StocktwitsBody({ stocktwits }) {
   );
 }
 
+// Borrowed bets on Bitcoin (backend leverage.py): open positions, the fee
+// one side pays the other, and how many bet on a rise - each against its
+// own usual level.
+function leverageText(data) {
+  const oi = data.openInterest;
+  const fee = data.funding;
+  const parts = [];
+  if (oi) {
+    const moved = `${oi.change24hPercent >= 0 ? "rose" : "fell"} ${Math.abs(oi.change24hPercent).toFixed(1)}%`;
+    if (oi.bigDrop) {
+      parts.push(
+        `Lots of borrowed bets were closed in the last 24 hours (open bets ${moved}). Forced selling like this can move the price more than any headline.`
+      );
+    } else {
+      const vs =
+        oi.level === "much_more"
+          ? "much more than usual"
+          : oi.level === "more"
+            ? "more than usual"
+            : "an ordinary amount";
+      parts.push(`Borrowed bets on Bitcoin ${moved} in the last 24 hours - ${vs}.`);
+    }
+  }
+  if (fee) {
+    parts.push(
+      {
+        risers_paying_a_lot: "Those betting on a rise are paying an unusually high fee to keep their bets open - that side is crowded, and crowded bets can unwind fast.",
+        fallers_paying: "Those betting on a fall are paying the fee right now - more traders than usual are betting on a drop.",
+        low: "The fee for betting on a rise is lower than usual - little appetite for borrowed bets on a rise.",
+        usual: "The fee for keeping these bets open is at its normal level, so neither side looks crowded."
+      }[fee.level] || ""
+    );
+  }
+  return parts.filter(Boolean).join(" ");
+}
+
+function LeverageBody({ data }) {
+  const oi = data.openInterest;
+  const fee = data.funding;
+  const share = data.longShare;
+  const rows = [
+    oi
+      ? {
+          name: "Open bets",
+          sub: `usual 24h change ±${oi.usualChangePercent}%`,
+          value: `${compactNumber(oi.bitcoin)} BTC (${oi.change24hPercent > 0 ? "+" : ""}${oi.change24hPercent}%)`
+        }
+      : null,
+    fee
+      ? {
+          name: "Fee every 8 hours",
+          sub: `usual ${fee.usualPercentPer8h}% · 0.01% = balanced`,
+          value: `${fee.percentPer8h}%`
+        }
+      : null,
+    share ? { name: "Betting on a rise", sub: `usually ${share.usualPercent}%`, value: `${share.percent}%` } : null
+  ].filter(Boolean);
+
+  return (
+    <div className="pulse__reading">
+      <p className="pulse__sentence"><Explain text={leverageText(data)} /></p>
+      {share ? (
+        <SplitBar
+          left={{ label: "Betting on a rise", percent: share.percent, color: RISE_COLOR }}
+          right={{ label: "Betting on a fall", percent: 100 - share.percent, color: FALL_COLOR }}
+          usualLeftPercent={share.usualPercent}
+          usualLabel={`Usually ${share.usualPercent}% bet on a rise`}
+        />
+      ) : null}
+      <MiniTable caption="Borrowed bets on Bitcoin" rows={rows} />
+      <p className="pulse__note">
+        From {data.source}. Accounts, not money: a few big traders can outweigh many small ones.
+      </p>
+    </div>
+  );
+}
+
 const LEAN_COLOR = {
   bad: FALL_COLOR,
   fearful: FALL_COLOR,
@@ -204,6 +281,7 @@ export default function MarketPulse({ asset }) {
   const [flow, setFlow] = useState(undefined);
   const [crowd, setCrowd] = useState(undefined);
   const [alignment, setAlignment] = useState(null);
+  const [lev, setLev] = useState(undefined);
 
   const refreshKey = useRefreshKey();
   const loadedFor = useRef(asset.symbol);
@@ -216,6 +294,7 @@ export default function MarketPulse({ asset }) {
       setFlow(undefined);
       setCrowd(undefined);
       setAlignment(null);
+      setLev(undefined);
       loadedFor.current = asset.symbol;
     }
 
@@ -235,6 +314,14 @@ export default function MarketPulse({ asset }) {
     getAlignment(asset.symbol)
       .then((result) => isMounted && setAlignment(result))
       .catch((error) => console.error("Alignment API error:", error));
+    if (asset.symbol === "BTC") {
+      getLeverage(asset.symbol)
+        .then((result) => isMounted && setLev(result))
+        .catch((error) => {
+          console.error("Leverage API error:", error);
+          if (isMounted) setLev((shown) => (shown === undefined ? null : shown));
+        });
+    }
 
     return () => {
       isMounted = false;
@@ -244,7 +331,9 @@ export default function MarketPulse({ asset }) {
   // BTC has the crypto Fear & Greed index as well; stocks don't have a
   // free equivalent, so NVDA shows two cards.
   const hasFearGreed = asset.symbol === "BTC";
-  const cardCount = hasFearGreed ? 3 : 2;
+  // Borrowed bets only exist as free data for Bitcoin.
+  const hasLeverage = asset.symbol === "BTC";
+  const cardCount = (hasFearGreed ? 3 : 2) + (hasLeverage ? 1 : 0);
 
   return (
     <section className="panel pulse" style={{ "--pulse-cards": cardCount }}>
@@ -273,6 +362,18 @@ export default function MarketPulse({ asset }) {
           <p className="pulse__note">Stocktwits isn't answering at the moment - this fills in again on the next try.</p>
         )}
       </Card>
+
+      {hasLeverage ? (
+        <Card title="Borrowed bets">
+          {lev === undefined ? (
+            <Skeleton />
+          ) : lev ? (
+            <LeverageBody data={lev} />
+          ) : (
+            <p className="pulse__note">Binance isn't answering at the moment - this fills in again on the next try.</p>
+          )}
+        </Card>
+      ) : null}
 
       <Alignment alignment={alignment} />
     </section>

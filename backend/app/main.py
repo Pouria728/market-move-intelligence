@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
-from . import alignment, claim_sources, method, watch_followup, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
+from . import alignment, claim_sources, leverage, method, watch_followup, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
@@ -440,3 +440,14 @@ def get_watch_followup(symbol: str):
     on - checked to exist - and the measured price move since."""
     upper = _validate_symbol(symbol)
     return watch_followup.build_watch_followup(upper)
+
+
+@app.get("/api/assets/{symbol}/leverage")
+def get_leverage(symbol: str):
+    """Borrowed bets on Bitcoin (Binance perpetual futures): open positions,
+    the funding fee and the share betting on a rise, each against its usual
+    level. Bitcoin only - there is no free equivalent for a stock."""
+    upper = _validate_symbol(symbol)
+    if upper != "BTC":
+        return None
+    return leverage.build_leverage()

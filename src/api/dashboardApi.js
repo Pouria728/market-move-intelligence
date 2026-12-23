@@ -930,6 +930,11 @@ export async function getGlossary() {
   return fetchJson("/api/glossary");
 }
 
+// Borrowed bets on Bitcoin (backend leverage.py); null for stocks.
+export async function getLeverage(symbol) {
+  return fetchJson(`/api/assets/${String(symbol).toUpperCase()}/leverage`);
+}
+
 // Live numbers for the "How we measure" page (backend method.py).
 export async function getMethod() {
   return fetchJson("/api/method");
