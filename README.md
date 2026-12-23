@@ -33,7 +33,7 @@ Most tools show you a price chart. This one is a companion to charting tools lik
 Reading financial news is easy. Knowing whether it actually *mattered* is not. This project tries to close that gap by doing three things most dashboards don't:
 
 - **It measures, not just reports.** Every headline gets its real 1-hour and next-day price reaction attached to it, adjusted against a sector benchmark (SOX for NVDA, an ETH+QQQ blend for BTC) so a broad market rally isn't mistaken for one story's own effect.
-- **It grades its own calls.** An AI track record tracks how often the system's Bullish/Bearish reads have actually held up - including an honest calibration check on whether its *stated* confidence means anything (so far: not reliably). It is also compared with the simplest possible guess - always calling the more common direction - and for Bitcoin, so far, the AI does no better than that guess. The page says so.
+- **It grades its own calls.** An AI track record tracks how often the system's Bullish/Bearish reads have actually held up - including an honest calibration check on whether its *stated* confidence means anything (so far: not reliably). It is also compared with the simplest possible guess - always calling the more common direction - and for Bitcoin, so far, the AI is ahead (26 against 22 of 33 clear moves) but not by enough to rule out luck. The page says so.
 - **It writes for a human, not an analyst.** No unexplained jargon, no raw data dumps - every section ends in a plain-language verdict, with the supporting numbers available on hover for anyone who wants them.
 
 ## What makes this technically interesting
@@ -42,6 +42,7 @@ This isn't just a CRUD app wired to an LLM. A few things it does that most portf
 
 - **LLM-powered classification and synthesis, not a single prompt-and-done call.** Two separate Gemini agents - one classifies individual headlines (sentiment, importance, category) from engineered prompts with explicit voice/style rules and worked examples; the other periodically synthesizes 48 hours of signals into one coherent "state of the asset" read, reconciling cases where news tone and actual price action disagree instead of papering over them.
 - **Benchmark-adjusted impact measurement.** Raw price moves are misleading - a stock drop during a sector-wide selloff isn't the headline's fault. Every measured reaction is computed against a live sector benchmark (SOX / ETH+QQQ) to isolate what a specific story actually caused.
+- **A noise bar that follows the market's weather.** A move only counts as a headline's effect if it beats what ordinary moves reached 19 times in 20 over the 60 days before it - an event-study estimation window, taken from the readings themselves rather than a bell-curve formula (market moves have fat tails). One fixed bar had been counting December's turbulence as news: with the rolling bar, Bitcoin's clear moves went from 70 to 33.
 - **A self-grading AI, not a black box.** The dashboard tracks its own historical accuracy per confidence bucket and surfaces when its stated confidence *doesn't* predict real-world accuracy - a calibration check most AI-powered products never build, because the honest answer is sometimes unflattering.
 - **Full data pipeline, not a static dataset.** RSS ingestion → dedup → LLM classification → SQL persistence → REST API → React, running on a live schedule, not a one-time notebook export.
 
@@ -61,12 +62,12 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**150 tests, in twelve groups:**
+**158 tests, in thirteen groups:**
 
 | What is tested | Examples |
 |---|---|
 | **Market hours** ([`test_market_hours.py`](backend/tests/test_market_hours.py)) | Friday-evening NVIDIA news is measured from Monday's open, not Saturday · holidays and 13:00 early closes are skipped · "next day" means next *trading* day |
-| **Judging each headline** ([`test_judging_news.py`](backend/tests/test_judging_news.py)) | A move only counts if it clears 1.96× the asset's normal noise · the same 1% move is real for Bitcoin but noise for NVIDIA · Neutral/Mixed calls are never scored · a closed-market price is never used as the "before" price after the open |
+| **Judging each headline** ([`test_judging_news.py`](backend/tests/test_judging_news.py)) | A move only counts if it clears the asset's normal noise · the same 1% move can be real for Bitcoin but noise for NVIDIA · Neutral/Mixed calls are never scored · a closed-market price is never used as the "before" price after the open |
 | **Grading the AI honestly** ([`test_track_record.py`](backend/tests/test_track_record.py)) | Headlines on the same price move count once (3 bullish headlines on one rally = 1 call, not 3) · rival news inside the measurement window makes a reading inconclusive · weekend batches with important news pointing both ways are not scored · confidence vs real accuracy (calibration error) |
 | **Freshness and spillover** ([`test_mood_and_spillover.py`](backend/tests/test_mood_and_spillover.py)) | How far price moved since the AI summary was written · failed or excluded AI rows never reach the track record · the Nvidia→Bitcoin significance bar ignores a single crash day |
 | **Agreement and speed** ([`test_alignment.py`](backend/tests/test_alignment.py), [`test_news_impact_cache.py`](backend/tests/test_news_impact_cache.py)) | Every disagreement between news, mood and money comes with a plain reason, and "barely moved" names its time window · six simultaneous page requests trigger one measurement build, not six · the shared result expires |
@@ -75,6 +76,7 @@ python -m pytest
 | **Whose move was it** ([`test_week_breakdown.py`](backend/tests/test_week_breakdown.py)) | Market, group and own layers always add up to the asset's move · a layer is only called the main driver if it is at least half of all the movement · at the weekend the stock market's "now" is Friday's close · prices older than a long weekend are not used |
 | **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 | **Sources for AI claims** ([`test_claim_sources.py`](backend/tests/test_claim_sources.py)) | Each claim in the AI summary is linked to the headline it came from · one shared word is not a match, and neither is the asset's own name · "U.S." and "Dec. 11" don't split a sentence |
+| **The ordinary-move bar** ([`test_noise.py`](backend/tests/test_noise.py)) | The bar is the size ordinary readings stayed within 19 times in 20 over the 60 days before the headline · readings after the headline are never used · old readings drop out of the window · a stormy spell raises the bar · mood forecasts use the plain price bar · each move is judged against the bar its headline carries |
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 
@@ -164,7 +166,7 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 143 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 158 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

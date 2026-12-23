@@ -24,7 +24,7 @@ from collections import Counter
 from decimal import Decimal
 from typing import Optional
 
-from . import db, extended_hours, market_hours, volume_reaction
+from . import db, extended_hours, market_hours, noise, volume_reaction
 
 # Ordered so the first matching category wins when text mentions more than
 # one (e.g. a "chip export ban" hits both Regulation and Technology - we
@@ -87,11 +87,26 @@ ABNORMAL_RETURN_STDEV = {
 DEFAULT_MOVE_THRESHOLD = 0.3
 
 
-def _move_threshold(symbol: str, horizon_hours: int) -> float:
+def _fixed_threshold(symbol: str, horizon_hours: int) -> float:
     stdev = ABNORMAL_RETURN_STDEV.get(symbol, {}).get(horizon_hours)
     if stdev is None:
         return DEFAULT_MOVE_THRESHOLD
     return round(SIGNIFICANCE_Z * stdev, 3)
+
+
+def _move_threshold(
+    symbol: str, horizon_hours: int, at: Optional[datetime.datetime] = None, raw: bool = False
+) -> float:
+    """How big a move must be to count, for news (or a mood, raw=True) at
+    `at`: the size ordinary moves stayed within 95% of the time over the 60
+    days before it (noise.py), so the bar follows calm and turbulent spells.
+    Without `at`, or before enough history exists, the fixed table above."""
+    if at is not None and symbol in SECTOR_BENCHMARK:
+        model = noise.model_for(symbol, SECTOR_BENCHMARK[symbol], symbol in SESSION_TRADED_ASSETS)
+        bar = model.bar(horizon_hours, at, raw=raw)
+        if bar is not None:
+            return round(bar, 3)
+    return _fixed_threshold(symbol, horizon_hours)
 
 # Which Market_Signals rows count as real news about the asset. Drops rows the
 # pipeline saved with no usable sentiment (NULL / the literal "undefined"), and
@@ -219,12 +234,17 @@ def _derive_headline(article_title: Optional[str], summary: Optional[str]) -> st
 
 
 def _classify_outcome(
-    symbol: str, sentiment: Optional[str], change_1h: Optional[float], change_24h: Optional[float]
+    symbol: str,
+    sentiment: Optional[str],
+    change_1h: Optional[float],
+    change_24h: Optional[float],
+    at: Optional[datetime.datetime] = None,
+    raw: bool = False,
 ) -> str:
     # Prefer the 24h read once it exists - it's a steadier signal than 1h noise.
     if change_24h is not None:
-        return _judge_move(sentiment, change_24h, _move_threshold(symbol, 24))
-    return _judge_move(sentiment, change_1h, _move_threshold(symbol, 1))
+        return _judge_move(sentiment, change_24h, _move_threshold(symbol, 24, at, raw))
+    return _judge_move(sentiment, change_1h, _move_threshold(symbol, 1, at, raw))
 
 
 def _judge_move(sentiment: Optional[str], change: Optional[float], threshold: float) -> str:
@@ -376,7 +396,12 @@ def _judge_market_move(symbol: str, move: list[dict]) -> dict:
         "Call": call,
         # Blends 24h and 1h reads (per-entry fallback), but 24h is the common
         # case and the steadier one - judged against that horizon's threshold.
-        "Outcome": _judge_move(call, statistics.median(changes), _move_threshold(symbol, horizon)),
+        # Each headline carries the bar that applied when it came out.
+        "Outcome": _judge_move(
+            call,
+            statistics.median(changes),
+            move[0].get(f"Threshold_{horizon}h_Percent") or _move_threshold(symbol, horizon),
+        ),
         "Confidence": confidence,
     }
 
@@ -389,7 +414,9 @@ def _mark_later_news_overlap(symbol: str, entries: list[dict]) -> None:
       - later news inside the first hour too        -> Inconclusive
     E.g. a weekend headline measured from Monday 4:00 must not get credit or
     blame for Monday 8:55's "CEO reinstated" jump."""
-    hour_threshold = _move_threshold(symbol, 1)
+    def hour_threshold(e):
+        return e.get("Threshold_1h_Percent") or _move_threshold(symbol, 1)
+
     # Only news pointing the OTHER way counts: the same story re-reported by
     # another outlet minutes later (same direction) isn't a rival cause.
     movers = {"bullish": [], "bearish": []}
@@ -399,7 +426,7 @@ def _mark_later_news_overlap(symbol: str, entries: list[dict]) -> None:
             direction in movers
             and e["Importance"] == "High"
             and e["Change_1h_Percent"] is not None
-            and abs(e["Change_1h_Percent"]) >= hour_threshold
+            and abs(e["Change_1h_Percent"]) >= hour_threshold(e)
         ):
             movers[direction].append(datetime.datetime.fromisoformat(e["Measured_From"]))
     for times in movers.values():
@@ -419,7 +446,7 @@ def _mark_later_news_overlap(symbol: str, entries: list[dict]) -> None:
             entry["Outcome"] = (
                 "Inconclusive"
                 if entry["Later_News_In_Hour"]
-                else _judge_move(entry["Sentiment"], entry["Change_1h_Percent"], hour_threshold)
+                else _judge_move(entry["Sentiment"], entry["Change_1h_Percent"], hour_threshold(entry))
             )
 
 
@@ -800,7 +827,9 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
             market_change_1h = _pct_change(market["before"], market[1])
             market_change_24h = _pct_change(market["before"], market[24])
 
-        outcome = _classify_outcome(symbol, signal["Sentiment"], change_1h, change_24h)
+        threshold_1h = _move_threshold(symbol, 1, start)
+        threshold_24h = _move_threshold(symbol, 24, start)
+        outcome = _classify_outcome(symbol, signal["Sentiment"], change_1h, change_24h, start)
         if outcome == "Too Early" and targets[1] <= now:
             # The hour has passed - the move can't be judged because prices
             # weren't being recorded around the news, not because it's recent.
@@ -860,8 +889,8 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
                 # only ETH), and how big a move had to be to count.
                 "Benchmark_Used_1h": "+".join(used[1]) or None,
                 "Benchmark_Used_24h": "+".join(used[24]) or None,
-                "Threshold_1h_Percent": _move_threshold(symbol, 1),
-                "Threshold_24h_Percent": _move_threshold(symbol, 24),
+                "Threshold_1h_Percent": threshold_1h,
+                "Threshold_24h_Percent": threshold_24h,
                 # NVDA only: the whole market over the same window, and how much
                 # more (or less) Nvidia moved than it - used for neighbour news.
                 "Market_Change_1h_Percent": market_change_1h,
@@ -1063,7 +1092,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
             horizon_prices = {1: own[1], 24: own[24]}
             change_1h = _pct_change(price_at_signal, own[1])
             change_24h = _pct_change(price_at_signal, own[24])
-            outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h)
+            outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h, start, raw=True)
             if outcome == "Too Early" and targets[1] <= now:
                 outcome = "No Price Data"
             entries.append(
@@ -1101,7 +1130,7 @@ def build_mood_impact(symbol: str, limit: int) -> list[dict]:
         # a single headline, where the goal is to isolate that one story.
         change_1h, change_24h = raw_change_1h, raw_change_24h
 
-        outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h)
+        outcome = _classify_outcome(symbol, mood["Mood_Sentiment"], change_1h, change_24h, start, raw=True)
         if outcome == "Too Early" and targets[1] <= now:
             outcome = "No Price Data"
 

@@ -135,8 +135,8 @@ export default function CheckItYourself({ item, assetName, priceDigits = 2 }) {
         {threshold !== null && threshold !== undefined && reading.kind !== "unscored" ? (
           <li>
             To count as a real move, {assetName}'s own move has to be bigger than <b>±{threshold.toFixed(1)}%</b>
-            {" "}over {isDay ? "a day" : "an hour"} - a size an ordinary {isDay ? "day" : "hour"} passes only about 1 time
-            in 20.
+            {" "}over {isDay ? "a day" : "an hour"}. In the 60 days before this headline, ordinary{" "}
+            {isDay ? "days" : "hours"} went past that size only 1 time in 20.
           </li>
         ) : null}
         <li>{verdictLine}</li>

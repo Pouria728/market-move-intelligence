@@ -94,8 +94,9 @@ export default function NewsTypes({ symbol, assetName, onShowKind }) {
 
       <p className="track-record__note">
         "Typical move" is how far {assetName} usually moved beyond {data.benchmark} by the next trading day (up
-        or down). "Clearly moved" means more than {percent(data.thresholdPercent)} beyond them - a size an
-        ordinary day reaches only about 1 time in 20. Headlines landing on the same move count once, and days
+        or down). "Clearly moved" means bigger than ordinary days reached 19 times in 20 over the two months
+        before it (right now: more than {percent(data.thresholdPercent)}) - the bar rises in turbulent spells and
+        falls in calm ones. Headlines landing on the same move count once, and days
         where bigger news pointing the other way came out later are left out. A kind only "stands out" when the
         difference is too big to be chance; with fewer than {data.minMoves} moves it isn't judged. Click a kind
         to see its headlines below.

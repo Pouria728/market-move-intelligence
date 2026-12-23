@@ -59,12 +59,20 @@ def _moves(entries: list[dict]) -> list[dict]:
     moves = []
     for group in groups:
         lead = max(group, key=lambda e: abs(e["Change_24h_Percent"]))
-        moves.append({"Change": statistics.median(e["Change_24h_Percent"] for e in group), "Lead": lead})
+        moves.append(
+            {
+                "Change": statistics.median(e["Change_24h_Percent"] for e in group),
+                "Lead": lead,
+                # The bar that applied when this move happened (it follows
+                # calm and turbulent spells - see noise.py).
+                "Threshold": group[0].get("Threshold_24h_Percent"),
+            }
+        )
     return moves
 
 
 def _compute(symbol: str) -> dict:
-    threshold = impact._move_threshold(symbol, 24)
+    threshold = impact._move_threshold(symbol, 24, datetime.datetime.now())
     clean = [
         e
         for e in impact.build_news_impact(symbol, limit=100000)
@@ -84,14 +92,14 @@ def _compute(symbol: str) -> dict:
         kinds.append({"Category": kind, "Headlines": len(entries), "_moves": moves})
 
     total = len(all_moves)
-    overall_clear = sum(1 for m in all_moves if abs(m["Change"]) >= threshold)
+    overall_clear = sum(1 for m in all_moves if abs(m["Change"]) >= (m["Threshold"] or threshold))
     overall_rate = overall_clear / total if total else None
 
     rows = []
     for k in kinds:
         moves = k.pop("_moves")
         n = len(moves)
-        clear = [m for m in moves if abs(m["Change"]) >= threshold]
+        clear = [m for m in moves if abs(m["Change"]) >= (m["Threshold"] or threshold)]
         standout = None
         if n >= MIN_MOVES and overall_rate:
             if len(clear) / n > overall_rate and _binomial_tail(len(clear), n, overall_rate, True) < SIGNIFICANCE:
