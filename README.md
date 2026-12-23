@@ -113,6 +113,7 @@ News sources (RSS feeds)          Live prices + macro data
 - Per-asset overview with a live "what's happening right now" synthesis
 - Full news-impact history: every headline, its real 1h/24h price reaction, and whether the AI's call was confirmed, went against it, or was inconclusive
 - "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded; each one a different stretch of prices, so one big day is never listed twice
+- "Check it yourself" on every judged headline: the price before and after, what its peers did over the same window, the difference, the size a move needs to count, and the call it was compared with - every verdict can be redone by hand
 - An AI track record with an honest confidence-calibration check (is the AI's stated confidence actually predictive?)
 - A macro-context read that compares each asset's move against the broader market in plain language, not a wall of index numbers
 - A "new since your last visit" indicator and a first-time-visitor "how to read this" explainer

@@ -5115,3 +5115,106 @@ body::before {
   font-size: 12px;
 }
 
+/* "Check it yourself" (CheckItYourself.jsx): the working behind a verdict. */
+.check {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(140, 156, 185, 0.18);
+  border-radius: 10px;
+  background: rgba(140, 156, 185, 0.05);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-strong);
+}
+
+.check__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.check__table th,
+.check__table td {
+  padding: 5px 8px;
+  text-align: right;
+  border-bottom: 1px solid rgba(140, 156, 185, 0.12);
+  white-space: nowrap;
+}
+
+.check__table th[scope="row"] {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted-strong);
+  white-space: normal;
+}
+
+.check__table thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.check__table td strong {
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+.check__own th,
+.check__own td {
+  color: var(--text);
+  border-bottom: none;
+}
+
+.check__empty {
+  color: var(--muted);
+}
+
+.check__steps {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.check__steps li + li {
+  margin-top: 4px;
+}
+
+.check__steps b {
+  color: var(--text);
+}
+
+.check__source {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .check__table th,
+  .check__table td {
+    padding: 4px 3px;
+    font-size: 12px;
+    white-space: normal;
+    vertical-align: top;
+  }
+
+  .check__table td strong {
+    display: block;
+    margin-left: 0;
+  }
+
+  .check__table th[scope="row"] {
+    min-width: 0;
+    width: 34%;
+  }
+}

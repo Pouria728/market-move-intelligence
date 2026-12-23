@@ -15,6 +15,7 @@ import {
 import TrackRecordSummary from "./TrackRecordSummary";
 import NewsTypes from "./NewsTypes";
 import WeeklyHighlights from "./WeeklyHighlights";
+import CheckItYourself from "./CheckItYourself";
 import ImpactStep, { formatCurrency } from "./ImpactStep";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
 import { handleSpotlightMove } from "../utils/spotlight";
@@ -159,6 +160,7 @@ function CategorySelect({ value, onChange }) {
 
 function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0, confidenceBreakdown, assetName, symbol }) {
   const [showSimilar, setShowSimilar] = useState(false);
+  const [showCheck, setShowCheck] = useState(false);
   const outcome = outcomeMeta(item.outcome);
   // Best-available read at a glance, so you don't have to scan the whole
   // steps row just to see whether this call worked out.
@@ -202,8 +204,8 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
                 {formatPercent(headlineChange)}
               </strong>
               {item.benchmarkSymbol ? (
-                <Tooltip text={benchmarkDescription(item.benchmarkSymbol)}>
-                  <small className="impact-card__benchmark-tag">vs {item.benchmarkSymbol}</small>
+                <Tooltip text={benchmarkDescription((item.change24hPercent !== null ? item.benchmarkUsed24h : item.benchmarkUsed1h) || item.benchmarkSymbol)}>
+                  <small className="impact-card__benchmark-tag">vs {(item.change24hPercent !== null ? item.benchmarkUsed24h : item.benchmarkUsed1h) || item.benchmarkSymbol}</small>
                 </Tooltip>
               ) : null}
             </span>
@@ -282,6 +284,17 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
           {isExpanded ? "Hide analyst take" : "Show analyst take"}
           <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
         </button>
+        {item.price1hAfter !== null ? (
+          <button
+            type="button"
+            className="impact-card__toggle"
+            onClick={() => setShowCheck((open) => !open)}
+            aria-expanded={showCheck}
+          >
+            Check it yourself
+            <span aria-hidden="true">{showCheck ? "▲" : "▼"}</span>
+          </button>
+        ) : null}
         {symbol && item.signalId !== undefined ? (
           <button
             type="button"
@@ -294,6 +307,8 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
           </button>
         ) : null}
       </div>
+
+      {showCheck ? <CheckItYourself item={item} assetName={assetName} priceDigits={priceDigits} /> : null}
 
       {showSimilar ? <SimilarNews symbol={symbol} signalId={item.signalId} assetName={assetName} /> : null}
 

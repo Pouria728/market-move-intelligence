@@ -13,6 +13,7 @@ import {
 } from "../utils/impactFormat";
 import ConfidenceCalibration from "./ConfidenceCalibration";
 import ImpactStep from "./ImpactStep";
+import CheckItYourself from "./CheckItYourself";
 import Tooltip from "./Tooltip";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
 import { handleSpotlightMove } from "../utils/spotlight";
@@ -27,6 +28,7 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
   const outcome = outcomeMeta(item.outcome);
   const [revealRef, isVisible] = useRevealOnScroll();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showCheck, setShowCheck] = useState(false);
   // Stock news that broke while the market was closed is measured from the
   // next open, same distinction the full history list below makes.
   const measuredAtOpen = item.measuredFrom !== item.time;
@@ -75,8 +77,8 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
                     {formatPercent(headlineChange)}
                   </strong>
                   {item.benchmarkSymbol ? (
-                    <Tooltip text={benchmarkDescription(item.benchmarkSymbol)}>
-                      <small className="impact-card__benchmark-tag">vs {item.benchmarkSymbol}</small>
+                    <Tooltip text={benchmarkDescription((item.change24hPercent !== null ? item.benchmarkUsed24h : item.benchmarkUsed1h) || item.benchmarkSymbol)}>
+                      <small className="impact-card__benchmark-tag">vs {(item.change24hPercent !== null ? item.benchmarkUsed24h : item.benchmarkUsed1h) || item.benchmarkSymbol}</small>
                     </Tooltip>
                   ) : null}
                 </span>
@@ -146,10 +148,25 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
         />
       </div>
 
-      <button type="button" className="impact-card__toggle" onClick={() => setIsExpanded((value) => !value)}>
-        {isExpanded ? "Hide analyst take" : "Show analyst take"}
-        <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
-      </button>
+      <div className="impact-card__toggles">
+        <button type="button" className="impact-card__toggle" onClick={() => setIsExpanded((value) => !value)}>
+          {isExpanded ? "Hide analyst take" : "Show analyst take"}
+          <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
+        </button>
+        {item.price1hAfter !== null ? (
+          <button
+            type="button"
+            className="impact-card__toggle"
+            onClick={() => setShowCheck((open) => !open)}
+            aria-expanded={showCheck}
+          >
+            Check it yourself
+            <span aria-hidden="true">{showCheck ? "▲" : "▼"}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {showCheck ? <CheckItYourself item={item} assetName={assetName} priceDigits={priceDigits} /> : null}
 
       {isExpanded ? (
         <div className="impact-card__details">

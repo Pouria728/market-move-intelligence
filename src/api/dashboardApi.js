@@ -435,7 +435,14 @@ function mapNewsImpact(rows) {
     volumeLevel: row.Volume_Level || null,
     // Biggest-movers list only: other headlines whose day window covers the
     // same stretch of prices, so the move is listed once instead of N times.
-    sameMoveHeadlines: Number(row.Same_Move_Headlines) || 0
+    sameMoveHeadlines: Number(row.Same_Move_Headlines) || 0,
+    // "Check it yourself": the working behind the verdict.
+    benchmarkChange1hPercent: toNullableNumber(row.Benchmark_Change_1h_Percent),
+    benchmarkChange24hPercent: toNullableNumber(row.Benchmark_Change_24h_Percent),
+    benchmarkUsed1h: row.Benchmark_Used_1h || null,
+    benchmarkUsed24h: row.Benchmark_Used_24h || null,
+    threshold1h: toNullableNumber(row.Threshold_1h_Percent),
+    threshold24h: toNullableNumber(row.Threshold_24h_Percent)
   }));
 }
 

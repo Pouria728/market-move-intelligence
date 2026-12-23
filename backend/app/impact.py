@@ -646,9 +646,12 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
             (ticker,),
         )
         bench_lookups.append(
-            make_lookups(
-                [b["Record_Time"] for b in bench_rows],
-                [_to_float(b["Value"]) for b in bench_rows],
+            (
+                ticker,
+                make_lookups(
+                    [b["Record_Time"] for b in bench_rows],
+                    [_to_float(b["Value"]) for b in bench_rows],
+                ),
             )
         )
 
@@ -697,9 +700,10 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
         # only reaches back ~59 days).
         change_1h, change_24h = raw_change_1h, raw_change_24h
         bench_change_1h = bench_change_24h = None
+        used = {1: [], 24: []}
         if bench_lookups:
             changes_1h, changes_24h = [], []
-            for bench_before_or_at, bench_nearest in bench_lookups:
+            for ticker, (bench_before_or_at, bench_nearest) in bench_lookups:
                 bench_at_signal = bench_before_or_at(start, oldest_baseline, baseline_may_follow)
                 bench_horizon = {
                     hours: bench_nearest(target) if target <= now else None
@@ -709,8 +713,10 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
                 c24 = _pct_change(bench_at_signal, bench_horizon.get(24))
                 if c1 is not None:
                     changes_1h.append(c1)
+                    used[1].append(ticker)
                 if c24 is not None:
                     changes_24h.append(c24)
+                    used[24].append(ticker)
 
             if changes_1h:
                 bench_change_1h = sum(changes_1h) / len(changes_1h)
@@ -723,7 +729,7 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
 
         return (
             start, targets, price_at_signal, horizon_prices, raw_change_1h, raw_change_24h,
-            change_1h, change_24h, bench_change_1h, bench_change_24h,
+            change_1h, change_24h, bench_change_1h, bench_change_24h, used,
         )
 
     entries = []
@@ -755,10 +761,14 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
                 change_24h = round(raw_change_24h - bench_change_24h, 2)
             entry_benchmark = extended_hours.BENCHMARK_SYMBOL
             measured_session = ext_plan["session"]
+            used = {
+                1: [entry_benchmark] if bench_change_1h is not None else [],
+                24: [entry_benchmark] if bench_change_24h is not None else [],
+            }
         else:
             (
                 start, targets, price_at_signal, horizon_prices, raw_change_1h, raw_change_24h,
-                change_1h, change_24h, bench_change_1h, bench_change_24h,
+                change_1h, change_24h, bench_change_1h, bench_change_24h, used,
             ) = _regular_hours_measurement(event_time)
             entry_benchmark = benchmark_symbol
             measured_session = None
@@ -830,6 +840,13 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
                 # End of the "+1 day" window - lets lists tell when two
                 # headlines' day readings cover the same stretch of prices.
                 "Measured_Until": targets[24].isoformat(),
+                # For "check it yourself": which benchmark(s) each reading
+                # actually subtracted (BTC news at night has no QQQ price, so
+                # only ETH), and how big a move had to be to count.
+                "Benchmark_Used_1h": "+".join(used[1]) or None,
+                "Benchmark_Used_24h": "+".join(used[24]) or None,
+                "Threshold_1h_Percent": _move_threshold(symbol, 1),
+                "Threshold_24h_Percent": _move_threshold(symbol, 24),
                 # NVDA only: the whole market over the same window, and how much
                 # more (or less) Nvidia moved than it - used for neighbour news.
                 "Market_Change_1h_Percent": market_change_1h,
