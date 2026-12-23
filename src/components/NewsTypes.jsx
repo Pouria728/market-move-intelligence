@@ -16,13 +16,13 @@ export function newsTypesSentence(data, assetName) {
 
   if (more.length) {
     const kind = more[0];
-    return `${kind.category} news has clearly moved ${assetName} more often than news in general: ${kind.clearMoves} of ${kind.moves} times (${kind.clearMovePercent}%), against ${overall} for all news.`;
+    return `${kind.category} news clearly moved ${assetName} ${kind.clearMoves} of ${kind.moves} times (${kind.clearMovePercent}%) - more often than news in general (${overall}).`;
   }
   if (less.length) {
     const kind = less[0];
-    return `No kind of news stands out for moving ${assetName} more. ${kind.category} news has moved it less often than news in general: ${kind.clearMoves} of ${kind.moves} times, against ${overall}.`;
+    return `No kind of news stands out for moving ${assetName} more. ${kind.category} news moved it less often than other news: ${kind.clearMoves} of ${kind.moves} times, against ${overall} for news in general.`;
   }
-  return `No kind of news stands out yet. After ${data.moves} price moves that followed news, ${assetName} clearly moved beyond ${data.benchmark} ${overall} of the time - the rest stayed within an ordinary day's wiggle.`;
+  return `No kind of news stands out yet. Of ${data.moves} price moves after news, ${assetName} clearly moved on top of what ${data.benchmark} did only ${overall} of the time - the rest stayed within an ordinary day's ups and downs.`;
 }
 
 export default function NewsTypes({ symbol, assetName, onShowKind }) {

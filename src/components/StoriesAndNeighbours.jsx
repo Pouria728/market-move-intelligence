@@ -74,8 +74,9 @@ function Stories({ data, assetName }) {
             </p>
             {story.measuredMoves > 0 ? (
               <p className="stories__meta">
-                Its headlines moved {assetName} a typical {story.typicalMovePercent?.toFixed(1)}% beyond {data.benchmark}{" "}
-                by the next day (biggest: {formatPercent(story.biggestMovePercent)}).
+                By the next day, its headlines typically moved {assetName} about{" "}
+                {story.typicalMovePercent?.toFixed(1)}% on top of what {data.benchmark} did (the biggest:{" "}
+                {formatPercent(story.biggestMovePercent)}).
               </p>
             ) : null}
             <ul className="stories__moments">
@@ -196,9 +197,11 @@ function hourSentence(hour) {
     return null;
   }
   if (hour.verdict === "proven") {
-    return `Within the first hour Bitcoin already followed ${hour.sameDirection} of ${hour.clearCases} times.`;
+    return `Within the first hour Bitcoin already went the same way as Nvidia ${hour.sameDirection} of ${hour.clearCases} times.`;
   }
-  return `Within the first hour there is no clear pattern (${hour.sameDirection} of ${hour.clearCases} times the same way) - any effect takes longer.`;
+  const share = hour.clearCases ? hour.sameDirection / hour.clearCases : 0;
+  const coin = share >= 0.4 && share <= 0.6 ? " - about what tossing a coin would give" : "";
+  return `In the first hour after, Bitcoin went the same way as Nvidia ${hour.sameDirection} of ${hour.clearCases} times${coin}. No clear pattern there.`;
 }
 
 function NvidiaToBitcoin({ data }) {
@@ -215,7 +218,7 @@ function NvidiaToBitcoin({ data }) {
       {hourLine ? <p className="stories__meta"><Explain text={hourLine} /></p> : null}
       {day.typicalAfterClear !== null && day.typicalOtherwise !== null ? (
         <p className="stories__meta">
-          Bitcoin's own move on those days: a typical {day.typicalAfterClear.toFixed(1)}%, against{" "}
+          On those days Bitcoin typically moved {day.typicalAfterClear.toFixed(1)}% on its own, compared with{" "}
           {day.typicalOtherwise.toFixed(1)}% after quieter Nvidia news.
         </p>
       ) : null}
@@ -234,7 +237,7 @@ function NvidiaToBitcoin({ data }) {
                 item.title
               )}
               <span className="neighbours__move">
-                Next day, beyond the market: Nvidia {formatPercent(item.nvidiaVsMarket)} · Bitcoin{" "}
+                Next day, not counting the whole market's move: Nvidia {formatPercent(item.nvidiaVsMarket)} · Bitcoin{" "}
                 {formatPercent(item.bitcoinBeyondMarket)}
               </span>
             </li>

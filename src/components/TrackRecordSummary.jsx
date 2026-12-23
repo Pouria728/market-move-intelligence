@@ -2,7 +2,7 @@ import React from "react";
 import useCountUp from "../hooks/useCountUp";
 import ConfidenceCheck from "./ConfidenceCheck";
 import Explain from "./Explain";
-import { baselineSentence } from "../utils/impactFormat";
+import { baselineDetail, baselineSentence } from "../utils/impactFormat";
 
 function formatPercent(value) {
   if (value === null || value === undefined) {
@@ -61,15 +61,15 @@ export default function TrackRecordSummary({ trackRecord }) {
           </h4>
           {decisiveMoves > 0 ? (
             <p className="track-record__subline">
-              Of the {marketMoves} distinct price moves checked (merged down from {totalSignals}{" "}
-              signals), only {decisiveMoves} were clear enough to call either way: {confirmed} right,{" "}
-              {againstCall} wrong. The other {inconclusive} barely moved - that's the normal,
-              expected outcome for most headlines, not a gap in the AI's calls.
+              We checked {totalSignals} headlines. Many came out together and shared one price move, so
+              that makes {marketMoves} separate moves. Only {decisiveMoves} of them were big enough to judge:
+              the AI was right {confirmed} times and wrong {againstCall}. The other {inconclusive} barely
+              moved - normal for most headlines, not a gap in the AI's calls.
             </p>
           ) : null}
         </div>
         <span className="track-record__sample">
-          {marketMoves} market moves judged from {totalSignals} signals
+          {marketMoves} price moves judged from {totalSignals} headlines
           {tooEarly > 0 ? ` · ${tooEarly} too recent to judge` : ""}
           {noPriceData > 0 ? ` · ${noPriceData} without price data` : ""}
         </span>
@@ -79,6 +79,9 @@ export default function TrackRecordSummary({ trackRecord }) {
         <p className="track-record__baseline">
           <span className="track-record__baseline-label">Against a simple guess</span>
           <Explain text={versusGuess} />
+          {baselineDetail(baseline) ? (
+            <small className="track-record__baseline-detail">{baselineDetail(baseline)}</small>
+          ) : null}
         </p>
       ) : null}
 

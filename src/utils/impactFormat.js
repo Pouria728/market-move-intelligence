@@ -553,6 +553,19 @@ export function firstSentence(text, maxLength = 160) {
   return sentence;
 }
 
+// "21%" read as "about 1 in 5": counts of people/things are easier to picture
+// than percentages for readers who don't work with statistics.
+export function oneIn(percent) {
+  if (percent === null || percent === undefined || !Number.isFinite(Number(percent))) return null;
+  const p = Number(percent);
+  if (p <= 0) return "none";
+  if (p >= 90) return "almost all";
+  if (p >= 60) return "most";
+  if (p >= 40) return "about half";
+  if (p >= 28) return "about 1 in 3";
+  return `about 1 in ${Math.round(100 / p)}`;
+}
+
 // Today's main kind of news checked against what that kind has measurably
 // done before (backend news_types.build_today_check). Full version for the
 // asset page; `short` gives one compact sentence for the overview card.
@@ -569,11 +582,14 @@ export function todayCheckSentences(check, assetName, { short = false } = {}) {
     }
     const vs =
       check.standout === "more"
-        ? `clearly more often than news in general (${check.overallClearPercent}%)`
+        ? `more often than other news (${oneIn(check.overallClearPercent)})`
         : check.standout === "less"
-          ? `less often than news in general (${check.overallClearPercent}%)`
-          : `about as often as any news (${check.overallClearPercent}%)`;
-    return [lead, `In the past, this kind of news clearly moved ${assetName} ${check.clearMovePercent}% of the time - ${vs}.`];
+          ? `less often than other news (${oneIn(check.overallClearPercent)})`
+          : "about as often as any other news";
+    return [
+      lead,
+      `In the past, ${oneIn(check.clearMovePercent)} headlines like these clearly moved ${assetName} - ${vs}.`
+    ];
   }
   const intro =
     share > 0.5
@@ -584,13 +600,13 @@ export function todayCheckSentences(check, assetName, { short = false } = {}) {
   }
   const compared =
     check.standout === "more"
-      ? `clearly more often than news in general (${check.overallClearPercent}%)`
+      ? `more often than other news, where it is ${oneIn(check.overallClearPercent)}`
       : check.standout === "less"
-        ? `less often than news in general (${check.overallClearPercent}%)`
-        : `about as often as news in general (${check.overallClearPercent}%)`;
+        ? `less often than other news, where it is ${oneIn(check.overallClearPercent)}`
+        : "about as often as any other news";
   return [
     intro,
-    `In the past, this kind of news moved ${assetName} clearly beyond ${check.benchmark} ${check.clearMoves} of ${check.moves} times (${check.clearMovePercent}%) - ${compared}. Its typical effect by the next trading day was ${check.typicalMovePercent?.toFixed(1)}%, up or down.`
+    `In the past, ${oneIn(check.clearMovePercent)} headlines like these (${check.clearMoves} of ${check.moves}) clearly moved ${assetName} on top of what ${check.benchmark} did - ${compared}. By the next trading day a typical one moved it about ${check.typicalMovePercent?.toFixed(1)}%, up or down.`
   ];
 }
 
@@ -600,22 +616,28 @@ export function baselineSentence(baseline) {
   if (!baseline || !baseline.guess || baseline.decisive === 0) {
     return null;
   }
-  const { guess, guessRight, decisive, aiRight, winsWhenDifferent, lossesWhenDifferent, verdict } = baseline;
-  const base =
-    `A simple guess - always saying "${guess}", the more common direction - would have been right ` +
-    `${guessRight} times out of ${decisive}; the AI was right ${aiRight} times.`;
-  const differ = winsWhenDifferent + lossesWhenDifferent;
-  const where = differ
-    ? ` Where the two disagreed, the AI was right ${winsWhenDifferent} of ${differ} times.`
-    : "";
+  const { guess, guessRight, decisive, aiRight, verdict } = baseline;
+  const guessText = `simply always guessing "${guess}" (the more common direction)`;
   switch (verdict) {
     case "better":
-      return `${base}${where} So far the AI is clearly better than that guess.`;
+      return `That beats ${guessText}, which would have been right ${guessRight} times out of ${decisive}.`;
     case "worse":
-      return `${base}${where} So far the AI is clearly worse than that guess.`;
+      return `That is worse than ${guessText}, which would have been right ${guessRight} times out of ${decisive}.`;
     case "not_clearly":
-      return `${base}${where} So far the AI is not clearly better than that guess.`;
+      if (aiRight === guessRight) {
+        return `${guessText[0].toUpperCase()}${guessText.slice(1)} would have been right just as often: ${guessRight} times out of ${decisive}. So far the AI is not clearly better than that.`;
+      }
+      return `${guessText[0].toUpperCase()}${guessText.slice(1)} would have been right ${guessRight} times out of ${decisive}. The AI did a little ${aiRight > guessRight ? "better" : "worse"} (${aiRight}), but not by enough to rule out luck.`;
     default:
-      return `${base} Too few clear moves yet to say whether the AI beats that guess.`;
+      return `${guessText[0].toUpperCase()}${guessText.slice(1)} would have been right ${guessRight} times out of ${decisive}, the AI ${aiRight}. Too few clear moves yet to tell which is better.`;
   }
+}
+
+// How the comparison above is decided, for readers who want to check it:
+// only the moves where the AI and the guess said different things count.
+export function baselineDetail(baseline) {
+  if (!baseline || !baseline.guess) return null;
+  const differ = (baseline.winsWhenDifferent || 0) + (baseline.lossesWhenDifferent || 0);
+  if (!differ) return null;
+  return `How we tell: only the times the AI and the guess said different things can separate them. The AI was right ${baseline.winsWhenDifferent} of those ${differ} times.`;
 }

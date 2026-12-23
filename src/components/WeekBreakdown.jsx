@@ -70,8 +70,8 @@ export default function WeekBreakdown({ asset }) {
           />
         </p>
         <p className="week-split__note">
-          Simple subtraction over the same seven days, in percentage points: it shows how much moved together with the
-          group, not why.
+          How it's worked out: over the same seven days, the whole market's move is taken away first, then the
+          group's. What is left is {data.ownName}'s own part. It shows how much moved together with others, not why.
         </p>
       </div>
 

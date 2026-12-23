@@ -5041,6 +5041,11 @@ body::before {
   text-transform: uppercase;
 }
 
+.track-record__baseline-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* Where did the AI get that? (ClaimSources.jsx) */
 .claim-sources {
   margin: 4px 0 0;
