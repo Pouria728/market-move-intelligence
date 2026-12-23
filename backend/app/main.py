@@ -208,12 +208,16 @@ def _structured_mood(symbol: str, mood_record_time) -> dict:
         except ValueError:
             mood_record_time = None
     if mood_record_time is not None:
+        # CAST: DATETIME keeps milliseconds in 1/300 s steps (.207 is really
+        # .20667), but the parameter arrives as DATETIME2 (.2070000), so a
+        # plain "=" missed every summary saved at a millisecond not ending in
+        # 0 and the page fell back to the old layout for it.
         mood = db.fetch_one(
             """
             SELECT TOP 1 Risks_JSON, Opportunities_JSON, Scenarios_JSON, Watch_Items_JSON,
                    What_Changed, Case_For_Up, Case_For_Down
             FROM dbo.Market_Mood
-            WHERE Asset_Symbol = ? AND Record_Time = ? AND Is_Excluded = 0
+            WHERE Asset_Symbol = ? AND Record_Time = CAST(? AS DATETIME) AND Is_Excluded = 0
             ORDER BY ID DESC
             """,
             (symbol, mood_record_time),

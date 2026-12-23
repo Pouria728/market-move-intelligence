@@ -77,14 +77,13 @@ export function SourcesLine({ symbol }) {
   );
 }
 
-// Under one risk or opportunity: the headline it came from, or an honest note.
+// Under one risk or opportunity: the headline it came from. Points without a
+// match are counted once for the whole section (UnmatchedNote) rather than
+// repeating the same sentence under each of them.
 export function ClaimSource({ data, text }) {
   if (!data || !data.claims) return null;
   const claim = data.claims.find((c) => c.text === text);
-  if (!claim) return null;
-  if (!claim.source) {
-    return <p className="claim-sources claim-sources--none">No matching headline in the news this summary was written from.</p>;
-  }
+  if (!claim || !claim.source) return null;
   const s = claim.source;
   return (
     <p className="claim-sources">
@@ -95,6 +94,24 @@ export function ClaimSource({ data, text }) {
         s.title
       )}
       {s.source ? ` (${outletName(s)})` : null}
+    </p>
+  );
+}
+
+// One honest line for a section: how many of its points had no headline behind them.
+export function UnmatchedNote({ data, texts }) {
+  if (!data || !data.claims || texts.length === 0) return null;
+  const wanted = new Set(texts);
+  const missing = data.claims.filter((c) => wanted.has(c.text) && !c.source).length;
+  if (missing === 0) return null;
+  const total = texts.length;
+  return (
+    <p className="claim-sources claim-sources--none">
+      {missing === total
+        ? total === 1
+          ? "No matching headline was found for this point in the news this summary was written from."
+          : `No matching headline was found for any of these ${total} points in the news this summary was written from.`
+        : `${missing} of these ${total} points had no matching headline in the news this summary was written from.`}
     </p>
   );
 }

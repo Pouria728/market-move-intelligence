@@ -1,6 +1,6 @@
 import React from "react";
 import Explain from "./Explain";
-import { ClaimSource, useClaimSources } from "./ClaimSources";
+import { ClaimSource, UnmatchedNote, useClaimSources } from "./ClaimSources";
 
 // Sections 4-6 of the asset page. Newer mood summaries come structured
 // (asset.structuredMood); older ones only have flat text, so each section
@@ -68,6 +68,12 @@ export function RisksSection({ asset }) {
           )}
         </div>
       </div>
+      {structured ? (
+        <UnmatchedNote
+          data={sources}
+          texts={[...mood.risks, ...mood.opportunities].map((item) => item.text)}
+        />
+      ) : null}
     </section>
   );
 }
