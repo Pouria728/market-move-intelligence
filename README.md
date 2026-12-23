@@ -62,7 +62,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**158 tests, in thirteen groups:**
+**163 tests, in fourteen groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -77,6 +77,7 @@ python -m pytest
 | **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 | **Sources for AI claims** ([`test_claim_sources.py`](backend/tests/test_claim_sources.py)) | Each claim in the AI summary is linked to the headline it came from · one shared word is not a match, and neither is the asset's own name · "U.S." and "Dec. 11" don't split a sentence |
 | **The ordinary-move bar** ([`test_noise.py`](backend/tests/test_noise.py)) | The bar is the size ordinary readings stayed within 19 times in 20 over the 60 days before the headline · readings after the headline are never used · old readings drop out of the window · a stormy spell raises the bar · mood forecasts use the plain price bar · each move is judged against the bar its headline carries |
+| **Following up on watch items** ([`test_watch_followup.py`](backend/tests/test_watch_followup.py)) | The headline the AI names as evidence must exist in our feed - copied exactly or with a small slip - and an invented one is rejected · "watched since" follows the unbroken run of summaries that kept the item |
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 
@@ -115,6 +116,7 @@ News sources (RSS feeds)          Live prices + macro data
 - Per-asset overview with a live "what's happening right now" synthesis
 - Full news-impact history: every headline, its real 1h/24h price reaction, and whether the AI's call was confirmed, went against it, or was inconclusive
 - "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded; each one a different stretch of prices, so one big day is never listed twice
+- "What happened to what we said to watch": each new AI summary reports on the previous one's watch items (good sign, bad sign, mixed, or no news yet) and names the headline; the site shows it only if that headline really exists in the feed, with the price move measured since the item was first raised
 - A "How we measure" page: the whole method in plain words - three prices per headline, taking the market out, when a move counts, the three verdicts, counting fairly, grading the AI, and the limits - with every number on it read live from the code and data
 - "Check it yourself" on every judged headline: the price before and after, what its peers did over the same window, the difference, the size a move needs to count, and the call it was compared with - every verdict can be redone by hand
 - An AI track record with an honest confidence-calibration check (is the AI's stated confidence actually predictive?)
@@ -167,7 +169,7 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 158 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 163 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **The data pipeline isn't in this repo.** The n8n workflow and scheduled price/macro collectors run on personal infrastructure - this repo is the backend + frontend that read from what they produce.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

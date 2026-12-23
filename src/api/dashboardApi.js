@@ -934,3 +934,26 @@ export async function getGlossary() {
 export async function getMethod() {
   return fetchJson("/api/method");
 }
+
+// What happened to earlier "what to watch" items (backend watch_followup.py).
+export async function getWatchFollowup(symbol) {
+  const payload = await fetchJson(`/api/assets/${String(symbol).toUpperCase()}/watch-followup`);
+  return {
+    items: (payload?.Items || []).map((i) => ({
+      item: i.Item,
+      outcome: i.Outcome,
+      firstRaised: i.First_Raised,
+      reported: i.Reported,
+      evidence: {
+        title: i.Evidence?.Title || "",
+        source: i.Evidence?.Source || "",
+        url: i.Evidence?.Url || "",
+        time: i.Evidence?.Time,
+        rating: i.Evidence?.Rating || null
+      },
+      priceToNews: toNullableNumber(i.Price_Change_To_News_Percent),
+      priceSince: toNullableNumber(i.Price_Change_Since_Percent)
+    })),
+    waiting: payload?.Waiting || 0
+  };
+}

@@ -1,6 +1,7 @@
 import React from "react";
 import Explain from "./Explain";
 import { ClaimSource, UnmatchedNote, useClaimSources } from "./ClaimSources";
+import WatchFollowup from "./WatchFollowup";
 
 // Sections 4-6 of the asset page. Newer mood summaries come structured
 // (asset.structuredMood); older ones only have flat text, so each section
@@ -176,6 +177,7 @@ export function WatchSection({ asset, wide = false }) {
           ))}
         </ul>
       )}
+      <WatchFollowup symbol={asset.symbol} assetName={asset.name} />
     </section>
   );
 }

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
-from . import alignment, claim_sources, method, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
+from . import alignment, claim_sources, method, watch_followup, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
@@ -431,3 +431,12 @@ def get_method():
     per asset, which peers are subtracted, how far back the data goes, and
     the current counts behind the AI track record."""
     return method.build_method()
+
+
+@app.get("/api/assets/{symbol}/watch-followup")
+def get_watch_followup(symbol: str):
+    """What happened to the things earlier AI summaries said to watch: the
+    AI's reading (good sign / bad sign / mixed), the real headline it rests
+    on - checked to exist - and the measured price move since."""
+    upper = _validate_symbol(symbol)
+    return watch_followup.build_watch_followup(upper)

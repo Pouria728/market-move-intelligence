@@ -5326,3 +5326,94 @@ body::before {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "What happened to what we said to watch" (WatchFollowup.jsx) */
+.watch-followup {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(140, 156, 185, 0.14);
+}
+
+.watch-followup__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.watch-followup__empty,
+.watch-followup__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.watch-followup__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-followup__item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(140, 156, 185, 0.14);
+  border-radius: 10px;
+  background: rgba(140, 156, 185, 0.04);
+}
+
+.watch-followup__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.watch-followup__name {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.watch-followup__tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.watch-followup__tag--good {
+  color: var(--positive);
+  background: rgba(8, 153, 129, 0.14);
+}
+
+.watch-followup__tag--bad {
+  color: var(--negative);
+  background: rgba(242, 54, 69, 0.14);
+}
+
+.watch-followup__tag--mixed {
+  color: var(--muted-strong);
+  background: rgba(140, 156, 185, 0.14);
+}
+
+.watch-followup__evidence,
+.watch-followup__meta {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.watch-followup__evidence a {
+  color: var(--text);
+}
