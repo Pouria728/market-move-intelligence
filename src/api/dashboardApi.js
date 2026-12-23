@@ -929,3 +929,8 @@ export async function getSimilarNews(symbol, signalId) {
 export async function getGlossary() {
   return fetchJson("/api/glossary");
 }
+
+// Live numbers for the "How we measure" page (backend method.py).
+export async function getMethod() {
+  return fetchJson("/api/method");
+}

@@ -5,6 +5,7 @@ import AtAGlance from "./components/AtAGlance";
 import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
+import MethodPage from "./components/MethodPage";
 import useMacroSnapshot from "./hooks/useMacroSnapshot";
 import { getAssetDetail, getOverviewAssets } from "./api/dashboardApi";
 import { markVisited } from "./utils/lastVisit";
@@ -60,6 +61,7 @@ export default function App() {
   const [selectedAssetDetail, setSelectedAssetDetail] = useState(null);
   // Which asset the News history page is showing; null = not on that page.
   const [newsAssetId, setNewsAssetId] = useState(null);
+  const [showMethod, setShowMethod] = useState(false);
 
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -168,18 +170,28 @@ export default function App() {
   function handleBackToOverview() {
     setSelectedAssetId(null);
     setNewsAssetId(null);
+    setShowMethod(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleOpenAssetDetail(assetId) {
     markVisited(assetId);
     setNewsAssetId(null);
+    setShowMethod(false);
     setSelectedAssetId(assetId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenMethod() {
+    setSelectedAssetId(null);
+    setNewsAssetId(null);
+    setShowMethod(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleOpenNews(assetId) {
     setSelectedAssetId(null);
+    setShowMethod(false);
     setNewsAssetId(assetId || newsAssetId || assets[0]?.id || null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -208,7 +220,7 @@ export default function App() {
         <nav className="main-nav" aria-label="Primary">
           <button
             type="button"
-            className={!selectedAssetId && !newsAssetId ? "is-active" : ""}
+            className={!selectedAssetId && !newsAssetId && !showMethod ? "is-active" : ""}
             onClick={handleBackToOverview}
           >
             Overview
@@ -233,6 +245,14 @@ export default function App() {
           >
             News history
           </button>
+
+          <button
+            type="button"
+            className={`main-nav__method${showMethod ? " is-active" : ""}`}
+            onClick={handleOpenMethod}
+          >
+            How we measure
+          </button>
         </nav>
 
         <div className="header-actions">
@@ -242,7 +262,9 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {newsAssetId ? (
+        {showMethod ? (
+          <MethodPage onOpenNews={handleOpenNews} />
+        ) : newsAssetId ? (
           <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
         ) : !selectedAssetId ? (
           <section className="overview-page">

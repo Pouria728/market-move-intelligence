@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
-from . import alignment, claim_sources, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
+from . import alignment, claim_sources, method, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dashboard_api")
@@ -423,3 +423,11 @@ def get_macro_latest(
     plus how much each has moved over the last `hours` - the same 24h/7d/30d
     window the per-asset price stats use."""
     return macro.get_latest_snapshot(hours)
+
+
+@app.get("/api/method")
+def get_method():
+    """Live numbers for the "How we measure" page: the size a move must pass
+    per asset, which peers are subtracted, how far back the data goes, and
+    the current counts behind the AI track record."""
+    return method.build_method()
