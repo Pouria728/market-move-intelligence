@@ -61,7 +61,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**143 tests, in eleven groups:**
+**150 tests, in twelve groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -75,6 +75,7 @@ python -m pytest
 | **Whose move was it** ([`test_week_breakdown.py`](backend/tests/test_week_breakdown.py)) | Market, group and own layers always add up to the asset's move · a layer is only called the main driver if it is at least half of all the movement · at the weekend the stock market's "now" is Friday's close · prices older than a long weekend are not used |
 | **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 | **Sources for AI claims** ([`test_claim_sources.py`](backend/tests/test_claim_sources.py)) | Each claim in the AI summary is linked to the headline it came from · one shared word is not a match, and neither is the asset's own name · "U.S." and "Dec. 11" don't split a sentence |
+| **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
@@ -111,7 +112,7 @@ News sources (RSS feeds)          Live prices + macro data
 
 - Per-asset overview with a live "what's happening right now" synthesis
 - Full news-impact history: every headline, its real 1h/24h price reaction, and whether the AI's call was confirmed, went against it, or was inconclusive
-- "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded
+- "This week's biggest movers" - ranked by actual measured impact, not how loud the headline sounded; each one a different stretch of prices, so one big day is never listed twice
 - An AI track record with an honest confidence-calibration check (is the AI's stated confidence actually predictive?)
 - A macro-context read that compares each asset's move against the broader market in plain language, not a wall of index numbers
 - A "new since your last visit" indicator and a first-time-visitor "how to read this" explainer

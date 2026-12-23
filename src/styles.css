@@ -1760,6 +1760,13 @@ body::before {
   margin-top: 0;
 }
 
+.weekly-highlights__shared {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-style: italic;
+}
+
 .weekly-highlights__steps {
   margin: 0;
   flex-wrap: nowrap;

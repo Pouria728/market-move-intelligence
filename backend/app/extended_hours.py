@@ -62,6 +62,14 @@ class ExtendedSeries:
             return None
         return self.prices[i]
 
+    def first_at_or_after(self, moment: datetime.datetime, max_wait) -> Optional[float]:
+        """Price of the first bar ending at or after `moment`, if it comes
+        within `max_wait`."""
+        i = bisect.bisect_left(self.times, moment)
+        if i >= len(self.times) or self.times[i] - moment > max_wait:
+            return None
+        return self.prices[i]
+
     def first_bar_after(self, moment: datetime.datetime) -> Optional[datetime.datetime]:
         i = bisect.bisect_right(self.times, moment)
         return self.times[i] if i < len(self.times) else None
@@ -138,8 +146,11 @@ def measure(series: ExtendedSeries, measurement: dict, now: datetime.datetime) -
         else:
             # When the target is a session start (e.g. 4:00 next morning), the
             # last bar before it is the previous evening's - use the session's
-            # first bar instead.
+            # first bar instead. Thinly traded series (the SMH chip fund) often
+            # print nothing for the first half hour of pre-market, so wait up
+            # to MAX_GAP for it rather than dropping the benchmark and leaving
+            # the headline judged on Nvidia's raw move.
             after[hours] = series.last_at_or_before(target, MAX_GAP)
             if after[hours] is None:
-                after[hours] = series.last_at_or_before(target + BAR, BAR)
+                after[hours] = series.first_at_or_after(target, MAX_GAP)
     return {"before": before, 1: after[1], 24: after[24]}

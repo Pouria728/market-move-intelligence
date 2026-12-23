@@ -432,7 +432,10 @@ function mapNewsImpact(rows) {
     laterNewsInHour: Boolean(row.Later_News_In_Hour),
     closedMarketMixed: Boolean(row.Closed_Market_Mixed),
     outcome: row.Outcome || "Too Early",
-    volumeLevel: row.Volume_Level || null
+    volumeLevel: row.Volume_Level || null,
+    // Biggest-movers list only: other headlines whose day window covers the
+    // same stretch of prices, so the move is listed once instead of N times.
+    sameMoveHeadlines: Number(row.Same_Move_Headlines) || 0
   }));
 }
 

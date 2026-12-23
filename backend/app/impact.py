@@ -827,6 +827,9 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
                 # measured from the next pre-market start; None: regular method.
                 "Measured_Session": measured_session,
                 "_Day_Target": targets[24],
+                # End of the "+1 day" window - lets lists tell when two
+                # headlines' day readings cover the same stretch of prices.
+                "Measured_Until": targets[24].isoformat(),
                 # NVDA only: the whole market over the same window, and how much
                 # more (or less) Nvidia moved than it - used for neighbour news.
                 "Market_Change_1h_Percent": market_change_1h,
@@ -864,11 +867,50 @@ WEEKLY_HIGHLIGHTS_SOURCE_LIMIT = 150
 _IMPORTANCE_RANK = {"High": 2, "Medium": 1, "Low": 0}
 
 
-def _impact_score(entry: dict) -> Optional[float]:
-    chosen = entry["Change_24h_Percent"]
-    if chosen is None:
-        chosen = entry["Change_1h_Percent"]
-    return abs(chosen) if chosen is not None else None
+def _impact_score(entry: dict) -> Optional[tuple[float, datetime.datetime]]:
+    """(size of the benchmark-adjusted move, end of the window it covers).
+    The day reading when there is one, else the first hour for headlines too
+    recent for a day reading. None when that reading could not be adjusted
+    for the benchmark: the list promises "after benchmark adjustment", and a
+    raw move would win the ranking just by riding a market-wide swing."""
+    start = datetime.datetime.fromisoformat(entry["Measured_From"])
+    if entry["Raw_Change_24h_Percent"] is not None:
+        if entry.get("Benchmark_Change_24h_Percent") is None:
+            return None
+        return abs(entry["Change_24h_Percent"]), datetime.datetime.fromisoformat(entry["Measured_Until"])
+    if entry["Raw_Change_1h_Percent"] is not None:
+        if entry.get("Benchmark_Change_1h_Percent") is None:
+            return None
+        return abs(entry["Change_1h_Percent"]), start + datetime.timedelta(hours=1)
+    return None
+
+
+def pick_distinct_moves(entries: list[dict], top_n: int) -> list[dict]:
+    """The top_n biggest moves, each a different stretch of prices.
+
+    Headlines published a few hours apart have overlapping day windows, so
+    one crash shows up as the "move" of every headline that came out the
+    evening before it - the same fall listed three times. Going biggest
+    first, a headline whose window overlaps one already picked is not a new
+    move: it is counted on the picked one instead (Same_Move_Headlines).
+    Ties (a batch measured from one moment) go to the more important, then
+    the earlier headline."""
+    scored = []
+    for entry in entries:
+        score = _impact_score(entry)
+        if score is not None:
+            scored.append((score[0], datetime.datetime.fromisoformat(entry["Measured_From"]), score[1], entry))
+    scored.sort(key=lambda s: (-s[0], -_IMPORTANCE_RANK.get(s[3]["Importance"], 0), s[3]["Event_Time"]))
+
+    picked: list[tuple[datetime.datetime, datetime.datetime, dict]] = []
+    for _, start, end, entry in scored:
+        overlap = next((p for p in picked if start < p[1] and p[0] < end), None)
+        if overlap is not None:
+            overlap[2]["Same_Move_Headlines"] += 1
+            continue
+        if len(picked) < top_n:
+            picked.append((start, end, {**entry, "Same_Move_Headlines": 0}))
+    return [p[2] for p in picked]
 
 
 def build_weekly_highlights(symbol: str, days: int = WEEKLY_HIGHLIGHTS_LOOKBACK_DAYS, top_n: int = 5) -> list[dict]:
@@ -878,40 +920,14 @@ def build_weekly_highlights(symbol: str, days: int = WEEKLY_HIGHLIGHTS_LOOKBACK_
     read, the steadier of the two measurements, falling back to 1h for
     headlines too recent to have a 24h read yet.
 
-    Several headlines often share one measured move (a batch saved together,
-    or a weekend's worth of NVDA news all measured from Monday's open) - they
-    end up with identical Price_At_Signal/+1h/+24h and so an identical score.
-    Showing all of them would make the leaderboard 5 copies of the same move
-    instead of 5 distinct ones, so only the most newsworthy headline per
-    shared move (highest Importance, earliest as a tiebreak) represents it."""
+    Several headlines often cover one move (a batch saved together, a
+    weekend's NVDA news all measured from Monday's open, or a crash that
+    every headline of the evening before "catches" in its day window), so
+    each entry is a distinct stretch of prices - see pick_distinct_moves."""
     entries = build_news_impact(symbol, limit=WEEKLY_HIGHLIGHTS_SOURCE_LIMIT)
     cutoff = datetime.datetime.now() - datetime.timedelta(days=days)
-
     recent = [e for e in entries if datetime.datetime.fromisoformat(e["Event_Time"]) >= cutoff]
-    recent.sort(key=lambda e: e["Measured_From"])
-
-    groups: list[list[dict]] = []
-    group_start = None
-    for entry in recent:
-        start = datetime.datetime.fromisoformat(entry["Measured_From"])
-        if group_start is None or start - group_start > MARKET_MOVE_SPAN:
-            groups.append([])
-            group_start = start
-        groups[-1].append(entry)
-
-    candidates = []
-    for group in groups:
-        representative = min(
-            group,
-            key=lambda e: (-_IMPORTANCE_RANK.get(e["Importance"], 0), e["Event_Time"]),
-        )
-        score = _impact_score(representative)
-        if score is None:
-            continue
-        candidates.append((score, representative))
-
-    candidates.sort(key=lambda pair: pair[0], reverse=True)
-    return [entry for _, entry in candidates[:top_n]]
+    return pick_distinct_moves(recent, top_n)
 
 
 def build_mood_impact(symbol: str, limit: int) -> list[dict]:

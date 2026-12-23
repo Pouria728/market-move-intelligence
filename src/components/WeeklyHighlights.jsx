@@ -89,6 +89,14 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
           <p className="impact-card__source">
             {item.sourceName} · {item.importance} impact
           </p>
+          {item.sameMoveHeadlines > 0 ? (
+            <p className="weekly-highlights__shared">
+              {item.sameMoveHeadlines === 1
+                ? "1 other headline came out in the same stretch of prices"
+                : `${item.sameMoveHeadlines} other headlines came out in the same stretch of prices`}
+              {" "}- the move is listed only once.
+            </p>
+          ) : null}
           {item.summary && item.summary !== item.title ? (
             <p className="impact-card__summary"><Explain text={item.summary} /></p>
           ) : null}
@@ -201,7 +209,7 @@ export default function WeeklyHighlights({ items, priceDigits = 2, assetName, co
         <h4>Headlines that actually moved price</h4>
         <p className="weekly-highlights__intro">
           {hasDecisiveMove
-            ? "Ranked by the real move after benchmark adjustment, 1h and 24h after each headline - not how loud it sounded, how much it actually mattered."
+            ? "Ranked by the real move after benchmark adjustment, 1h and 24h after each headline - not how loud it sounded, how much it actually mattered. Each one is a different stretch of time, so one big day is never listed twice."
             : "It's been a quiet week - even the biggest relative moves below were still too small to call decisively. Ranked by size anyway, for context."}
         </p>
       </div>
