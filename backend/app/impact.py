@@ -123,6 +123,11 @@ def normalize_sentiment(sentiment: Optional[str]) -> Optional[str]:
 # happened - so a price further than this from the moment we need is missing.
 MAX_PRICE_GAP = datetime.timedelta(minutes=30)
 
+# Benchmark prices filled in from hourly bars for the months before they were
+# recorded live (tools/backfill_benchmark_history.py). Close enough for the
+# day reading, too coarse for the first hour - see build_news_impact.
+HOURLY_SOURCES = {"yahoo-1h-hist"}
+
 
 def _measurement_plan(symbol: str, event_time: datetime.datetime):
     """When to take the "before" price and the 1h / 24h "after" prices.
@@ -638,19 +643,27 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
     for ticker in benchmark_tickers:
         bench_rows = db.fetch_all_raw(
             """
-            SELECT Value, Record_Time
+            SELECT Value, Record_Time, Source
             FROM dbo.Macro_Indicators
             WHERE Indicator_Symbol = ?
             ORDER BY Record_Time ASC
             """,
             (ticker,),
         )
+        # Two views of the same series: every point (for the day reading),
+        # and only the precise ones (for the first hour - an hourly backfill
+        # point can sit up to 30 minutes from the moment the hour needs).
+        precise = [b for b in bench_rows if b["Source"] not in HOURLY_SOURCES]
         bench_lookups.append(
             (
                 ticker,
                 make_lookups(
                     [b["Record_Time"] for b in bench_rows],
                     [_to_float(b["Value"]) for b in bench_rows],
+                ),
+                make_lookups(
+                    [b["Record_Time"] for b in precise],
+                    [_to_float(b["Value"]) for b in precise],
                 ),
             )
         )
@@ -703,14 +716,16 @@ def _compute_news_impact(symbol: str, limit: int) -> list[dict]:
         used = {1: [], 24: []}
         if bench_lookups:
             changes_1h, changes_24h = [], []
-            for ticker, (bench_before_or_at, bench_nearest) in bench_lookups:
-                bench_at_signal = bench_before_or_at(start, oldest_baseline, baseline_may_follow)
-                bench_horizon = {
-                    hours: bench_nearest(target) if target <= now else None
-                    for hours, target in targets.items()
-                }
-                c1 = _pct_change(bench_at_signal, bench_horizon.get(1))
-                c24 = _pct_change(bench_at_signal, bench_horizon.get(24))
+            for ticker, (day_before_or_at, day_nearest), (hour_before_or_at, hour_nearest) in bench_lookups:
+                c1 = c24 = None
+                if targets[1] <= now:
+                    c1 = _pct_change(
+                        hour_before_or_at(start, oldest_baseline, baseline_may_follow), hour_nearest(targets[1])
+                    )
+                if targets[24] <= now:
+                    c24 = _pct_change(
+                        day_before_or_at(start, oldest_baseline, baseline_may_follow), day_nearest(targets[24])
+                    )
                 if c1 is not None:
                     changes_1h.append(c1)
                     used[1].append(ticker)
