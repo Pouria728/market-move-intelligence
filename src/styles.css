@@ -4586,168 +4586,6 @@ body::before {
   margin: 0 0 14px;
 }
 
-/* ==== "Right now" - the 10-second summary at the top of the overview ==== */
-.at-a-glance {
-  display: grid;
-  gap: 10px;
-  padding: 16px 18px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(12, 20, 36, 0.86), rgba(9, 15, 27, 0.9));
-  box-shadow: var(--shadow);
-  animation: at-a-glance-in 0.7s var(--ease-premium) both;
-}
-
-@keyframes at-a-glance-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-
-.at-a-glance__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.at-a-glance__header h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-strong);
-}
-
-.at-a-glance__header span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.at-a-glance__rows {
-  display: grid;
-  gap: 8px;
-}
-
-.at-a-glance__row {
-  display: grid;
-  grid-template-columns: minmax(300px, auto) minmax(180px, 280px) 1fr auto;
-  align-items: center;
-  gap: 18px;
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--radius-soft);
-  border: 1px solid rgba(140, 156, 185, 0.12);
-  border-left: 3px solid var(--asset-accent, var(--border-strong));
-  background: rgba(13, 21, 37, 0.6);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.at-a-glance__row:hover,
-.at-a-glance__row:focus-visible {
-  background: rgba(20, 31, 54, 0.8);
-  border-color: rgba(140, 156, 185, 0.24);
-  border-left-color: var(--asset-accent, var(--border-strong));
-}
-
-.at-a-glance__asset {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-
-.at-a-glance__asset .asset-icon.at-a-glance__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-.at-a-glance__asset .asset-icon.at-a-glance__icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.at-a-glance__asset strong {
-  font-size: 16px;
-}
-
-.at-a-glance__price {
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.at-a-glance__change {
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.at-a-glance__change small {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.at-a-glance__relation {
-  color: var(--muted-strong);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.at-a-glance__why {
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.at-a-glance__why em {
-  font-style: normal;
-  font-weight: 700;
-  color: var(--muted-strong);
-}
-
-.at-a-glance__why small {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.at-a-glance__why small.is-old {
-  color: var(--risk);
-}
-
-.at-a-glance__go {
-  color: var(--muted);
-  font-size: 18px;
-}
-
-@media (max-width: 1180px) {
-  .at-a-glance__row {
-    grid-template-columns: 1fr auto;
-    gap: 6px 12px;
-  }
-  .at-a-glance__asset { grid-column: 1; }
-  .at-a-glance__go { grid-column: 2; grid-row: 1; }
-  .at-a-glance__relation,
-  .at-a-glance__why { grid-column: 1 / -1; }
-}
-
-@media (max-width: 640px) {
-  .at-a-glance { padding: 12px; }
-  .at-a-glance__row { padding: 10px 12px; }
-  .at-a-glance__asset { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
-  .at-a-glance__asset strong,
-  .at-a-glance__price { font-size: 15px; }
-  .at-a-glance__why { font-size: 13px; }
-  .at-a-glance__why small { white-space: normal; }
-}
-
 /* Card footer with the measured "what the data says" line. */
 .data-says p {
   margin: 0;
@@ -4844,16 +4682,6 @@ body::before {
 .alignment__why { color: var(--muted, #9aa4b8); font-weight: 400; }
 
 .price-asof--closed { color: var(--flat, #a8c8f0); }
-.at-a-glance__closed {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--flat, #a8c8f0);
-  border: 1px solid rgba(168, 200, 240, 0.3);
-}
-
 /* The business behind the price (BusinessSnapshot.jsx, NVDA only) */
 .business {
   display: grid;
@@ -5562,13 +5390,6 @@ body::before {
 .cloud-spend__value small {
   color: var(--muted);
 }
-
-/* Placeholder rows for the "Right now" box while the data loads - sized
-   like the real rows at each width, so nothing moves when they arrive. */
-.at-a-glance--loading { animation: none; }
-.at-a-glance__row--skeleton { display: block; min-height: 68px; pointer-events: none; }
-@media (max-width: 1180px) { .at-a-glance__row--skeleton { min-height: 132px; } }
-@media (max-width: 640px) { .at-a-glance__row--skeleton { min-height: 170px; } }
 
 /* Sideways-scrolling tables can be reached with the keyboard (WCAG 2.1.1);
    show where focus is when they are. */

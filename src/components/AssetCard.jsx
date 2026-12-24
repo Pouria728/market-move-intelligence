@@ -103,7 +103,6 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
 
   return (
     <article
-      id={`asset-card-${asset.id}`}
       ref={revealRef}
       className={`asset-card spotlight reveal asset-card--${asset.id} card-heat--${cardHeat}${isShown ? " is-visible" : ""}`}
       onMouseMove={handleSpotlightMove}

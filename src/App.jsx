@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import AboutPanel from "./components/AboutPanel";
 import AboutSitePage from "./components/AboutSitePage";
 import AssetCard from "./components/AssetCard";
-import AtAGlance, { AtAGlanceSkeleton } from "./components/AtAGlance";
 import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
@@ -340,12 +339,6 @@ export default function App() {
           <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
         ) : !selectedAssetId ? (
           <section className="overview-page">
-            {overviewLoading ? (
-              <AtAGlanceSkeleton />
-            ) : !overviewError ? (
-              <AtAGlance assets={assets} macroRows={macroRows} />
-            ) : null}
-
             {overviewLoading ? (
               <div className="overview-stack">
                 <SkeletonCard />

@@ -504,55 +504,6 @@ export function measurementNote(item) {
   return notes.length ? notes.join(" ") : null;
 }
 
-// How this asset's 24h move relates to the broader market (S&P 500 and
-// Nasdaq average) - the same rules as macroTakeaway, as a short label for
-// the "Right now" summary. Returns null without market data.
-export function marketRelation(assetChange24h, macroRows) {
-  if (assetChange24h === null || assetChange24h === undefined || !macroRows || macroRows.length === 0) {
-    return null;
-  }
-  const bySymbol = Object.fromEntries(macroRows.map((row) => [row.symbol, row]));
-  const changes = [bySymbol.SP500?.changePercent, bySymbol.NASDAQ?.changePercent].filter(
-    (value) => value !== null && value !== undefined
-  );
-  if (changes.length === 0) {
-    return null;
-  }
-  const market = changes.reduce((a, b) => a + b, 0) / changes.length;
-  const assetFlat = Math.abs(assetChange24h) < 0.4;
-
-  if (magnitudeWord(market) === "flat") {
-    return assetFlat
-      ? "A quiet day, like the rest of the market"
-      : "Moving on its own - the wider market is flat";
-  }
-  if (assetFlat) {
-    return market > 0 ? "Sitting still while the market rises" : "Holding steady while the market falls";
-  }
-  if (Math.sign(assetChange24h) !== Math.sign(market)) {
-    return "Moving against the wider market";
-  }
-  if (Math.abs(assetChange24h) > Math.abs(market) * 1.8) {
-    return "Mostly its own story - moving far more than the market";
-  }
-  if (Math.abs(assetChange24h) < Math.abs(market) * 0.5) {
-    return market > 0 ? "Lagging behind a rising market" : "Holding up better than the market";
-  }
-  return "Mostly following the wider market";
-}
-
-// The first sentence of an AI text, cut at a word if it is still long.
-export function firstSentence(text, maxLength = 160) {
-  if (!text) return "";
-  const clean = String(text).replace(/\s+/g, " ").trim();
-  const match = clean.match(/^.+?[.!?](?=\s|$)/);
-  let sentence = match ? match[0] : clean;
-  if (sentence.length > maxLength) {
-    sentence = `${sentence.slice(0, maxLength).replace(/\s+\S*$/, "")}…`;
-  }
-  return sentence;
-}
-
 // "21%" read as "about 1 in 5": counts of people/things are easier to picture
 // than percentages for readers who don't work with statistics.
 export function oneIn(percent) {
