@@ -59,14 +59,34 @@ and are left out here.
 | Code quality | Automated tests, green CI, complete README | Done |
 | Accessibility | Meets WCAG 2.1 AA (keyboard, screen reader, contrast) | Automated scan (axe, WCAG 2.1 AA): 0 issues on all 5 pages, phone and desktop. Keyboard: every stop has a focus ring, every explanation opens. Not yet tried with a real screen reader |
 | Speed and technical quality | Lighthouse 90+ on a simulated phone | Desktop 93-99. Phone 77-95 (median 85; varies with load on the test PC). Accessibility, best practices and SEO 100 on both. Layout shift 0.005. Main content on screen in 1.4-2.0 s measured; 2.9 s in Lighthouse's slow-4G estimate |
-| Professional and legal | "Not financial advice" notice, privacy page, every data source's terms allow public display | To do |
+| Professional and legal | "Not financial advice" notice, privacy page, every data source's terms allow public display | Notice on every page and an "About this site" page (advice, privacy, sources) done; the one on-device setting is opt-in (ePrivacy); credits shown next to data. Four sources not yet cleared for public display - see below |
 | Resilience | When a data source fails, the page says plainly what is missing instead of breaking | Mostly done; not tested end to end |
 | Validation | 5 real people try it; at least half say it saved them time | To do |
 
 ## Road to "ready to release"
 
 1. **Standards check** - Lighthouse and an accessibility scan on every page; fix what they find. *(Done 2026-12-24; see the table.)*
-2. **Professional and legal** - disclaimer, privacy page, data-source terms; replace any source that may not be shown publicly.
+2. **Professional and legal** - disclaimer, privacy page, data-source terms; replace any source that may not be shown publicly. *(Notice, privacy and credits done 2026-12-24; source decisions below are due before release.)*
 3. **Failure test** - cut each data source on purpose and check the page stays honest.
 4. **Five real users** - each with a concrete task ("say why NVIDIA fell today"); time them, note what they say.
 5. **Fix from that feedback** - then the product is ready to release.
+
+## Data sources: cleared for public display?
+
+Read from each source's own terms on 2026-12-24. This is our reading, not
+legal advice.
+
+| Source | Used for | Public display | What it needs |
+|---|---|---|---|
+| CoinGecko (free plan) | Bitcoin price | Yes, with credit | "Powered by CoinGecko" next to the price (done). Terms discourage long-term storage of their data; commercial use needs a paid plan |
+| Alternative.me | Crypto Fear & Greed | Yes, also commercial | Credit right next to the reading (done) |
+| Binance | Volume, borrowed bets, historical Ether | Public data; historical files CC BY-NC-SA 4.0 | Credit (done); non-commercial for the historical files; don't use the Binance name in our branding |
+| SEC EDGAR, Federal Reserve, BEA | Results, outlook, filings, calendar | Yes - public records | Fair-access rules (declared contact, low request rate); no implied endorsement (stated) |
+| **Yahoo Finance** (via yfinance) | NVIDIA price, extended hours, volume, market comparisons (S&P 500, Nasdaq, QQQ, SOX, ETH, VIX, rates) | **No** - personal use only; Yahoo's API terms bar deriving income without written permission | A licensed price source before release. No free stock-price API found that clearly allows public display |
+| **Google News search feeds** | 89% of NVIDIA headlines, 35% of Bitcoin headlines (last 30 days) | **No** - terms allow personal, non-commercial use only | Move to publishers' own feeds (and/or a licensed news API) before release; NVIDIA coverage depends on it most |
+| **Stocktwits** | "What people are posting" | **No** - terms bar automated collection without an approved developer agreement | Ask Stocktwits for access, or drop the card before release |
+| **Google Gemini (free tier)** | AI summaries and headline ratings | **Not for EU/UK/Swiss visitors** - Gemini API terms require Paid Services for apps offered to users there | Switch the AI calls to a paid (billing-enabled) Gemini project before release; site must not target under-18s (stated) |
+
+Before release the site also needs: a named operator and contact for
+privacy questions (GDPR), and the hosting server's log-retention period
+written into the privacy section.
