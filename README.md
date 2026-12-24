@@ -62,7 +62,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**172 tests, in seventeen groups:**
+**178 tests, in seventeen groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -77,7 +77,7 @@ python -m pytest
 | **Against a simple guess** ([`test_baseline.py`](backend/tests/test_baseline.py)) | The guess is the direction that was more common, picked with hindsight · the AI is only "clearly better" when it wins most of the cases where it disagreed with the guess (exact binomial test) · matching the guess is not better · fewer than 10 clear moves gives no verdict |
 | **Sources for AI claims** ([`test_claim_sources.py`](backend/tests/test_claim_sources.py)) | Each claim in the AI summary is linked to the headline it came from · one shared word is not a match, and neither is the asset's own name · "U.S." and "Dec. 11" don't split a sentence |
 | **The ordinary-move bar** ([`test_noise.py`](backend/tests/test_noise.py)) | The bar is the size ordinary readings stayed within 19 times in 20 over the 60 days before the headline · readings after the headline are never used · old readings drop out of the window · a stormy spell raises the bar · mood forecasts use the plain price bar · each move is judged against the bar its headline carries |
-| **Following up on watch items** ([`test_watch_followup.py`](backend/tests/test_watch_followup.py)) | The headline the AI names as evidence must exist in our feed - copied exactly or with a small slip - and an invented one is rejected · "watched since" follows the unbroken run of summaries that kept the item |
+| **Following up on watch items** ([`test_watch_followup.py`](backend/tests/test_watch_followup.py)) | The headline the AI names as evidence must exist in our feed - copied exactly or with a small slip - and an invented one is rejected · "watched since" follows the unbroken run of summaries that kept the item · a later "no news yet" never erases a real verdict · a headline from before the item was watched is its cause, not its outcome |
 | **Borrowed bets on Bitcoin** ([`test_leverage.py`](backend/tests/test_leverage.py)) | Binance's standard 0.01% fee is not called "crowded" · a fee above it and above 9 in 10 past readings is · a negative fee means those betting on a fall are paying · a rush of closed bets is flagged, an ordinary day is not |
 | **TSMC's monthly sales** ([`test_tsmc.py`](backend/tests/test_tsmc.py)) | The month, sales and changes are read from the report's fixed opening sentence · "a decrease of" turns negative · thousands separators in billions · a filing that is not a sales report gives nothing |
 | **The app loads** ([`test_app_loads.py`](backend/tests/test_app_loads.py)) | The whole API imports and lists its routes - catches circular imports that single-module tests miss |
@@ -85,6 +85,16 @@ python -m pytest
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
+
+### When a data source fails
+
+The page has to stay honest when something breaks, not only when everything works. [`tools/failure-test.mjs`](tools/failure-test.mjs) makes each of the 28 API endpoints fail in turn and checks all five pages: no script error, no blank page, nothing stuck on "loading", and any part that disappears is replaced by a sentence saying it couldn't be loaded - never by a false "nothing to show yet".
+
+```bash
+npm run test:failures        # needs the site and the backend running
+```
+
+Every endpoint passes. Planting a silent failure on purpose makes it fail. Separately, the backend was run with every outside source unreachable (SEC, Binance, Stocktwits, Yahoo, Alternative.me): all 49 endpoint calls still answered, using the last good copy where one exists and saying "source unreachable" where not. Requests time out after 30 s (15 s for parts a page can do without), so a hung source can't leave a part loading forever.
 
 ## What this is **not**
 
@@ -178,7 +188,7 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (143 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright (manual end-to-end checks during development)
+**Verification** — pytest (178 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
 
 ## Known limitations / what's next
 

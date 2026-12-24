@@ -60,14 +60,14 @@ and are left out here.
 | Accessibility | Meets WCAG 2.1 AA (keyboard, screen reader, contrast) | Automated scan (axe, WCAG 2.1 AA): 0 issues on all 5 pages, phone and desktop. Keyboard: every stop has a focus ring, every explanation opens. Not yet tried with a real screen reader |
 | Speed and technical quality | Lighthouse 90+ on a simulated phone | Desktop 93-99. Phone 77-95 (median 85; varies with load on the test PC). Accessibility, best practices and SEO 100 on both. Layout shift 0.005. Main content on screen in 1.4-2.0 s measured; 2.9 s in Lighthouse's slow-4G estimate |
 | Professional and legal | "Not financial advice" notice, privacy page, every data source's terms allow public display | Notice on every page and an "About this site" page (advice, privacy, sources) done; the one on-device setting is opt-in (ePrivacy); credits shown next to data. Four sources not yet cleared for public display - see below |
-| Resilience | When a data source fails, the page says plainly what is missing instead of breaking | Mostly done; not tested end to end |
+| Resilience | When a data source fails, the page says plainly what is missing instead of breaking | Done 2026-12-24: each of 28 endpoints failed in turn - every page stays honest (`npm run test:failures`); backend with all outside sources cut answers all 49 calls; requests time out (30 s, 15 s for optional parts) |
 | Validation | 5 real people try it; at least half say it saved them time | To do |
 
 ## Road to "ready to release"
 
 1. **Standards check** - Lighthouse and an accessibility scan on every page; fix what they find. *(Done 2026-12-24; see the table.)*
 2. **Professional and legal** - disclaimer, privacy page, data-source terms; replace any source that may not be shown publicly. *(Notice, privacy and credits done 2026-12-24; source decisions below are due before release.)*
-3. **Failure test** - cut each data source on purpose and check the page stays honest.
+3. **Failure test** - cut each data source on purpose and check the page stays honest. *(Done 2026-12-24.)*
 4. **Five real users** - each with a concrete task ("say why NVIDIA fell today"); time them, note what they say.
 5. **Fix from that feedback** - then the product is ready to release.
 

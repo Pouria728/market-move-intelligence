@@ -13,7 +13,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test:failures": "node tools/failure-test.mjs"
   },
   "dependencies": {
     "react": "18.2.0",
