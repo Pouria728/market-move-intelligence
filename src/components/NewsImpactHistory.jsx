@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { createPortal } from "react-dom";
 import {
@@ -352,7 +353,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
   );
 }
 
-export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, priceDigits = 2, assetName, symbol }) {
+export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, missing = [], priceDigits = 2, assetName, symbol }) {
   const [expandedId, setExpandedId] = useState(null);
   const [outcomeFilter, setOutcomeFilter] = useState("All");
   const [sentimentFilter, setSentimentFilter] = useState("All");
@@ -392,14 +393,22 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
 
   return (
     <div className="impact-panel">
-      <WeeklyHighlights
-        items={weeklyHighlights}
-        priceDigits={priceDigits}
-        assetName={assetName}
-        confidenceBreakdown={trackRecord?.confidenceBreakdown}
-      />
+      {missing.includes("weeklyHighlights") ? (
+        <PartUnavailable panel title="Headlines that actually moved price" />
+      ) : (
+        <WeeklyHighlights
+          items={weeklyHighlights}
+          priceDigits={priceDigits}
+          assetName={assetName}
+          confidenceBreakdown={trackRecord?.confidenceBreakdown}
+        />
+      )}
 
-      <TrackRecordSummary trackRecord={trackRecord} />
+      {missing.includes("trackRecord") ? (
+        <PartUnavailable panel title="How often the AI's reading was right" />
+      ) : (
+        <TrackRecordSummary trackRecord={trackRecord} />
+      )}
 
       {symbol ? <NewsTypes symbol={symbol} assetName={assetName} onShowKind={showKind} /> : null}
 

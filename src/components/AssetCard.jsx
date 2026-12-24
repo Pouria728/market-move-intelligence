@@ -1,4 +1,5 @@
 import React from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import {
   confidenceNumberDescription,
@@ -197,6 +198,8 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
                   ) : null}
                 </div>
               </>
+            ) : asset.missing?.includes("newsImpact") ? (
+              <PartUnavailable />
             ) : (
               <p className="section-note">No news signals recorded for this asset yet.</p>
             )}

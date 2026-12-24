@@ -5764,3 +5764,12 @@ body::before {
   .site-footer { margin: 28px 12px 20px; padding: 16px 4px; }
   .about-site__setting { flex-direction: column; align-items: flex-start; }
 }
+
+/* A part whose data failed to load says so in its own place. */
+.part-unavailable {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.part-unavailable-panel { display: grid; gap: 8px; }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
 import { todayCheckSentences } from "../utils/impactFormat";
@@ -12,19 +13,35 @@ import { useRefreshKey } from "../hooks/useRefresh";
  */
 export default function DataSays({ asset }) {
   const [check, setCheck] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let isMounted = true;
     getTodayCheck(asset.symbol)
-      .then((result) => isMounted && setCheck(result))
-      .catch((error) => console.error("Today check API error:", error));
+      .then((result) => {
+        if (!isMounted) return;
+        setCheck(result);
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("Today check API error:", error);
+        if (isMounted) setFailed(true);
+      });
     return () => {
       isMounted = false;
     };
   }, [asset.symbol, refreshKey]);
 
+  if (!check && failed) {
+    return (
+      <footer className="ai-footer data-says">
+        <span>What the data says</span>
+        <PartUnavailable />
+      </footer>
+    );
+  }
   const sentences = todayCheckSentences(check, asset.name, { short: true });
   if (!sentences) return null;
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getUpcomingEvents } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
@@ -72,6 +73,9 @@ function historyText(name, h) {
   return `Only ${h.cases} past ${h.cases === 1 ? "case" : "cases"} measured for ${name}, too few to judge (${lastPart}).`;
 }
 
+// The calendar request failed (as opposed to an empty calendar).
+const EVENTS_FAILED = "failed";
+
 export default function AssetEvents({ symbol, name }) {
   // undefined = loading, null = unavailable.
   const [events, setEvents] = useState(undefined);
@@ -93,7 +97,7 @@ export default function AssetEvents({ symbol, name }) {
       })
       .catch((error) => {
         console.error("Upcoming events API error:", error);
-        if (isMounted) setEvents((shown) => (shown === undefined ? null : shown));
+        if (isMounted) setEvents((shown) => (shown === undefined || shown === null ? EVENTS_FAILED : shown));
       });
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => {
@@ -102,6 +106,14 @@ export default function AssetEvents({ symbol, name }) {
     };
   }, [symbol, refreshKey]);
 
+  if (events === EVENTS_FAILED) {
+    return (
+      <div className="asset-events">
+        <p className="asset-events__label">Coming up</p>
+        <PartUnavailable />
+      </div>
+    );
+  }
   if (!events || events.length === 0) {
     return null;
   }

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import { getNewsTypes } from "../api/dashboardApi";
 import { useRefreshKey } from "../hooks/useRefresh";
 
@@ -28,6 +29,7 @@ export function newsTypesSentence(data, assetName) {
 
 export default function NewsTypes({ symbol, assetName, onShowKind }) {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
   const refreshKey = useRefreshKey();
   const loadedFor = useRef(symbol);
 
@@ -38,13 +40,28 @@ export default function NewsTypes({ symbol, assetName, onShowKind }) {
       loadedFor.current = symbol;
     }
     getNewsTypes(symbol)
-      .then((result) => isMounted && setData(result))
-      .catch((error) => console.error("News types API error:", error));
+      .then((result) => {
+        if (!isMounted) return;
+        setData(result);
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("News types API error:", error);
+        if (isMounted) setFailed(true);
+      });
     return () => {
       isMounted = false;
     };
   }, [symbol, refreshKey]);
 
+  if (!data && failed) {
+    return (
+      <div className="track-record news-types">
+        <p className="track-record__eyebrow">What kinds of news really move {assetName}</p>
+        <PartUnavailable />
+      </div>
+    );
+  }
   if (!data || !data.moves) {
     return null;
   }

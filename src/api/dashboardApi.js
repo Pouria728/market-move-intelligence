@@ -43,14 +43,46 @@ const contextTagRules = [
   { pattern: /supply|dram|memory|supplier|capacity/i, label: "Supply Chain", tone: "risk" }
 ];
 
-async function fetchJson(path) {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+// A request that hangs would leave its part showing "loading" forever; after
+// this long it counts as failed, so the part can say so instead.
+const REQUEST_TIMEOUT_MS = 30000;
+// A part the page can do without waits less, so it can't hold the page up.
+const OPTIONAL_TIMEOUT_MS = 15000;
+
+async function fetchJson(path, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { signal: controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(`API request timed out after ${timeoutMs / 1000}s: ${path}`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     throw new Error(`API request failed: ${response.status} ${response.statusText}`);
   }
 
   return response.json();
+}
+
+// A piece a page can do without. If it fails, the page still loads; the
+// piece's name goes into `missing` so the page can say it couldn't be
+// loaded - rather than the whole page failing, or the piece pretending
+// there is nothing to show.
+async function optionalPart(name, request, missing) {
+  try {
+    return await request;
+  } catch (error) {
+    console.error(`${name} API error:`, error);
+    missing.push(name);
+    return null;
+  }
 }
 
 function unwrapCollection(payload) {
@@ -467,13 +499,15 @@ export async function getOverviewAssets() {
   const assets = await Promise.all(
     overviewRows.map(async (row) => {
       const symbol = String(row.Asset_Symbol || "").toUpperCase();
+      const missing = [];
       const [newsImpactRows, moodTrackRecordPayload] = await Promise.all([
-        fetchJson(`/api/assets/${symbol}/news-impact?limit=5`),
-        fetchJson(`/api/assets/${symbol}/mood-track-record`)
+        optionalPart("newsImpact", fetchJson(`/api/assets/${symbol}/news-impact?limit=5`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing),
+        optionalPart("moodTrackRecord", fetchJson(`/api/assets/${symbol}/mood-track-record`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing)
       ]);
 
       return {
         ...mapOverviewAsset(row),
+        missing,
         latestImpact: pickLatestImportantImpact(newsImpactRows),
         // The last 5 signals regardless of importance - used to detect
         // "new since your last visit", which cares about anything arriving,
@@ -565,15 +599,18 @@ const FULL_HISTORY_LIMIT = 10000;
 export async function getAssetDetail(symbol) {
   const upperSymbol = String(symbol).toUpperCase();
 
+  const missing = [];
+  // The detail itself is the page; the rest can be missing without it.
   const [detailPayload, trackRecordPayload, weeklyHighlightRows, moodTrackRecordPayload] = await Promise.all([
     fetchJson(`/api/assets/${upperSymbol}/detail`),
-    fetchJson(`/api/assets/${upperSymbol}/track-record`),
-    fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`),
-    fetchJson(`/api/assets/${upperSymbol}/mood-track-record`)
+    optionalPart("trackRecord", fetchJson(`/api/assets/${upperSymbol}/track-record`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing),
+    optionalPart("weeklyHighlights", fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing),
+    optionalPart("moodTrackRecord", fetchJson(`/api/assets/${upperSymbol}/mood-track-record`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing)
   ]);
 
   return {
     ...mapDetailAsset(detailPayload),
+    missing,
     trackRecord: mapTrackRecord(trackRecordPayload),
     weeklyHighlights: mapNewsImpact(weeklyHighlightRows),
     moodTrackRecord: mapTrackRecord(moodTrackRecordPayload)
@@ -586,13 +623,15 @@ export async function getAssetDetail(symbol) {
 export async function getNewsHistory(symbol) {
   const upperSymbol = String(symbol).toUpperCase();
 
+  const missing = [];
   const [newsImpactRows, trackRecordPayload, weeklyHighlightRows] = await Promise.all([
     fetchJson(`/api/assets/${upperSymbol}/news-impact?limit=${FULL_HISTORY_LIMIT}`),
-    fetchJson(`/api/assets/${upperSymbol}/track-record`),
-    fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`)
+    optionalPart("trackRecord", fetchJson(`/api/assets/${upperSymbol}/track-record`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing),
+    optionalPart("weeklyHighlights", fetchJson(`/api/assets/${upperSymbol}/weekly-highlights`, { timeoutMs: OPTIONAL_TIMEOUT_MS }), missing)
   ]);
 
   return {
+    missing,
     newsImpact: mapNewsImpact(newsImpactRows),
     trackRecord: mapTrackRecord(trackRecordPayload),
     weeklyHighlights: mapNewsImpact(weeklyHighlightRows)

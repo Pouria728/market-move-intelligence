@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getAlignment, getCrowdMood, getLeverage, getMoneyFlow } from "../api/dashboardApi";
 import FearGreedMeter from "./FearGreedMeter";
@@ -245,9 +246,19 @@ const KIND_TAG = { mismatch: "They disagree", agree: "They agree" };
 
 // The three cards side by side in one line: do the news, the mood and the
 // money point the same way? Disagreements are the interesting case.
+const ALIGNMENT_FAILED = { failed: true };
+
 function Alignment({ alignment }) {
   if (!alignment) {
     return null;
+  }
+  if (alignment === ALIGNMENT_FAILED) {
+    return (
+      <div className="pulse__alignment">
+        <p className="detail-section__index">Do the news, the mood and the money agree?</p>
+        <PartUnavailable />
+      </div>
+    );
   }
   return (
     <div className="pulse__alignment">
@@ -313,10 +324,14 @@ export default function MarketPulse({ asset }) {
         console.error("Crowd mood API error:", error);
         if (isMounted) setCrowd((shown) => (shown === undefined ? null : shown));
       });
-    // Optional extra line: if it fails, the cards above still stand on their own.
+    // Optional extra line: if it fails, the cards above still stand on their
+    // own - and the line says it couldn't be loaded.
     getAlignment(asset.symbol)
       .then((result) => isMounted && setAlignment(result))
-      .catch((error) => console.error("Alignment API error:", error));
+      .catch((error) => {
+        console.error("Alignment API error:", error);
+        if (isMounted) setAlignment((shown) => shown || ALIGNMENT_FAILED);
+      });
     if (asset.symbol === "BTC") {
       getLeverage(asset.symbol)
         .then((result) => isMounted && setLev(result))

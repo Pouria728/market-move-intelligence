@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getWeekBreakdown } from "../api/dashboardApi";
 import { useRefreshKey } from "../hooks/useRefresh";
@@ -37,20 +38,32 @@ function verdict(d) {
 
 export default function WeekBreakdown({ asset }) {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let isMounted = true;
     getWeekBreakdown(asset.symbol)
-      .then((d) => isMounted && setData(d))
-      .catch((error) => console.error("Week breakdown API error:", error));
+      .then((d) => {
+        if (!isMounted) return;
+        setData(d);
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("Week breakdown API error:", error);
+        if (isMounted) setFailed(true);
+      });
     return () => {
       isMounted = false;
     };
   }, [asset.symbol, refreshKey]);
 
-  if (!data || !data.available) {
+  if (!data) {
+    // Failed with nothing shown yet: say so. (A failed refresh keeps the last data.)
+    return failed ? <PartUnavailable panel title="Whose move was it this week?" /> : null;
+  }
+  if (!data.available) {
     return null;
   }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getNeighbours, getNvidiaToBitcoin, getStories } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
@@ -255,8 +256,11 @@ function NvidiaToBitcoin({ data }) {
   );
 }
 
+// A part whose request failed (as opposed to null: nothing to show).
+const FAILED = "failed";
+
 export default function StoriesAndNeighbours({ asset }) {
-  // undefined = still loading, null = not available.
+  // undefined = still loading, null = not available, FAILED = couldn't load.
   const [stories, setStories] = useState(undefined);
   const [neighbours, setNeighbours] = useState(undefined);
   const [spill, setSpill] = useState(undefined);
@@ -280,14 +284,14 @@ export default function StoriesAndNeighbours({ asset }) {
       .then((result) => isMounted && setStories(result))
       .catch((error) => {
         console.error("Stories API error:", error);
-        if (isMounted) setStories((shown) => (shown === undefined ? null : shown));
+        if (isMounted) setStories((shown) => (shown === undefined ? FAILED : shown));
       });
     if (hasNeighbours) {
       getNeighbours(asset.symbol)
         .then((result) => isMounted && setNeighbours(result))
         .catch((error) => {
           console.error("Neighbours API error:", error);
-          if (isMounted) setNeighbours((shown) => (shown === undefined ? null : shown));
+          if (isMounted) setNeighbours((shown) => (shown === undefined ? FAILED : shown));
         });
     }
     if (hasSpillover) {
@@ -295,7 +299,7 @@ export default function StoriesAndNeighbours({ asset }) {
         .then((result) => isMounted && setSpill(result))
         .catch((error) => {
           console.error("Spillover API error:", error);
-          if (isMounted) setSpill((shown) => (shown === undefined ? null : shown));
+          if (isMounted) setSpill((shown) => (shown === undefined ? FAILED : shown));
         });
     }
     return () => {
@@ -320,7 +324,7 @@ export default function StoriesAndNeighbours({ asset }) {
       {stories !== null ? (
         <div className="stories-panel__block">
           <p className="detail-section__index">Ongoing stories</p>
-          {stories === undefined ? loading : <Stories data={stories} assetName={asset.name} />}
+          {stories === undefined ? loading : stories === FAILED ? <PartUnavailable /> : <Stories data={stories} assetName={asset.name} />}
         </div>
       ) : null}
       {showNeighbours ? (
@@ -328,12 +332,12 @@ export default function StoriesAndNeighbours({ asset }) {
           {hasNeighbours ? (
             <>
               <p className="detail-section__index">Nvidia's neighbours</p>
-              {neighbours === undefined ? loading : <Neighbours data={neighbours} />}
+              {neighbours === undefined ? loading : neighbours === FAILED ? <PartUnavailable /> : <Neighbours data={neighbours} />}
             </>
           ) : (
             <>
               <p className="detail-section__index">Does Nvidia move Bitcoin?</p>
-              {spill === undefined ? loading : <NvidiaToBitcoin data={spill} />}
+              {spill === undefined ? loading : spill === FAILED ? <PartUnavailable /> : <NvidiaToBitcoin data={spill} />}
             </>
           )}
         </div>

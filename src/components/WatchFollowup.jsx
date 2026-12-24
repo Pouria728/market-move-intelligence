@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import { getWatchFollowup } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
 import { changeClass } from "../utils/changeDirection";
@@ -21,20 +22,35 @@ function shortDate(iso) {
 
 export default function WatchFollowup({ symbol, assetName }) {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let isMounted = true;
     getWatchFollowup(symbol)
-      .then((result) => isMounted && setData(result))
-      .catch((error) => console.error("Watch follow-up API error:", error));
+      .then((result) => {
+        if (!isMounted) return;
+        setData(result);
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("Watch follow-up API error:", error);
+        if (isMounted) setFailed(true);
+      });
     return () => {
       isMounted = false;
     };
   }, [symbol, refreshKey]);
 
-  if (!data) return null;
+  if (!data) {
+    return failed ? (
+      <div className="watch-followup">
+        <p className="watch-followup__title">What happened to what we said to watch</p>
+        <PartUnavailable />
+      </div>
+    ) : null;
+  }
 
   return (
     <div className="watch-followup">

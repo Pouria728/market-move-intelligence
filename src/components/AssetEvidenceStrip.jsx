@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getTodayCheck } from "../api/dashboardApi";
 import { baselineSentence, headlineTakeaway, outcomeMeta, todayCheckSentences } from "../utils/impactFormat";
@@ -44,6 +45,7 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
   const takeaway = topHighlight ? headlineTakeaway(topHighlight, asset.name) : null;
   const mood = moodSentence(asset.moodTrackRecord);
   const [check, setCheck] = useState(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const refreshKey = useRefreshKey();
   const checkFor = useRef(asset.symbol);
 
@@ -54,8 +56,15 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
       checkFor.current = asset.symbol;
     }
     getTodayCheck(asset.symbol)
-      .then((result) => isMounted && setCheck(result))
-      .catch((error) => console.error("Today check API error:", error));
+      .then((result) => {
+        if (!isMounted) return;
+        setCheck(result);
+        setCheckFailed(false);
+      })
+      .catch((error) => {
+        console.error("Today check API error:", error);
+        if (isMounted) setCheckFailed(true);
+      });
     return () => {
       isMounted = false;
     };
@@ -66,7 +75,11 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
     <section className="panel evidence-strip">
       <div className="evidence-strip__record">
         <p className="detail-section__index">Is the AI usually right?</p>
-        <p className="evidence-strip__sentence">{headlineSentence(asset.trackRecord)}</p>
+        {asset.missing?.includes("trackRecord") ? (
+          <PartUnavailable />
+        ) : (
+          <p className="evidence-strip__sentence">{headlineSentence(asset.trackRecord)}</p>
+        )}
         {baselineSentence(asset.trackRecord?.baseline) ? (
           <p className="evidence-strip__aside"><Explain text={baselineSentence(asset.trackRecord.baseline)} /></p>
         ) : null}
@@ -90,6 +103,11 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
             <span className={`outcome-pill outcome-pill--${highlightOutcome.tone}`}>{highlightOutcome.label}</span>
           ) : null}
         </div>
+      ) : asset.missing?.includes("weeklyHighlights") ? (
+        <div className="evidence-strip__highlight">
+          <p className="detail-section__index">The headline that moved {asset.name} most this week</p>
+          <PartUnavailable />
+        </div>
       ) : null}
 
       {checkText ? (
@@ -98,6 +116,11 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
           <p className="evidence-strip__sentence">
             <strong>{checkText[0]}</strong> {checkText[1]}
           </p>
+        </div>
+      ) : !check && checkFailed ? (
+        <div className="evidence-strip__check">
+          <p className="detail-section__index">What the data actually says</p>
+          <PartUnavailable />
         </div>
       ) : null}
 

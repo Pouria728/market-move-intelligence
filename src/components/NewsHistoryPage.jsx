@@ -122,6 +122,7 @@ export default function NewsHistoryPage({ assets, assetId, onAssetChange }) {
             impactList={history.newsImpact}
             trackRecord={history.trackRecord}
             weeklyHighlights={history.weeklyHighlights}
+            missing={history.missing}
             priceDigits={priceDigits}
             assetName={asset.name}
             symbol={asset.symbol}

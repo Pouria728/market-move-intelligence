@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import PartUnavailable from "./PartUnavailable";
 import Explain from "./Explain";
 import { getFundamentals } from "../api/dashboardApi";
 import { formatPercent } from "../utils/impactFormat";
@@ -83,6 +84,7 @@ function reactionSentence(r) {
 
 export default function BusinessSnapshot({ asset }) {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   const refreshKey = useRefreshKey();
 
@@ -90,13 +92,23 @@ export default function BusinessSnapshot({ asset }) {
     if (asset.symbol !== "NVDA") return undefined;
     let isMounted = true;
     getFundamentals(asset.symbol)
-      .then((d) => isMounted && setData(d))
-      .catch((error) => console.error("Fundamentals API error:", error));
+      .then((d) => {
+        if (!isMounted) return;
+        setData(d);
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("Fundamentals API error:", error);
+        if (isMounted) setFailed(true);
+      });
     return () => {
       isMounted = false;
     };
   }, [asset.symbol, refreshKey]);
 
+  if (asset.symbol === "NVDA" && !data && failed) {
+    return <PartUnavailable panel title="The business behind the price" />;
+  }
   if (asset.symbol !== "NVDA" || !data || !data.quarters || data.quarters.length === 0) {
     return null;
   }
