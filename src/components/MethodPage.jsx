@@ -254,7 +254,7 @@ export default function MethodPage({ onOpenNews }) {
               In the first weeks of data there wasn't yet enough history for a 60-day bar, so a few of the oldest
               headlines use a fixed bar measured from the whole history instead.
             </li>
-            <li>All data comes from free public sources: exchange and market prices, public news feeds, and SEC filings.</li>
+            <li>All data comes from outside sources - market prices, news feeds, SEC filings - listed with their credits on the About this site page (link at the bottom of every page).</li>
           </ul>
         </Step>
 

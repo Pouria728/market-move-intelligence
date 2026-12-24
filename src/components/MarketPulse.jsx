@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Explain from "./Explain";
 import { getAlignment, getCrowdMood, getLeverage, getMoneyFlow } from "../api/dashboardApi";
 import FearGreedMeter from "./FearGreedMeter";
+import SourceCredit from "./SourceCredit";
 import { ActivityMeter, FALL_COLOR, MiniTable, RISE_COLOR, SplitBar } from "./PulseVisuals";
 import { fearGreedText, moneyFlowText, spanText, stocktwitsText } from "../utils/pulseFormat";
 import { formatPercent } from "../utils/impactFormat";
@@ -115,6 +116,7 @@ function FearGreedBody({ fearGreed }) {
     <div className="pulse__reading">
       <p className="pulse__sentence"><Explain text={text.sentence} /></p>
       <FearGreedMeter fearGreed={fearGreed} />
+      <SourceCredit source="alternative" />
       <p className="pulse__note">{text.note}</p>
     </div>
   );
@@ -148,6 +150,7 @@ function StocktwitsBody({ stocktwits }) {
         usualLabel={`Usually ${stocktwits.usualBullishPercent}% expect a rise`}
       />
       <MiniTable caption="Stocktwits posts" rows={rows} />
+      <SourceCredit source="stocktwits" />
       <p className="pulse__note">{text.note}</p>
     </div>
   );

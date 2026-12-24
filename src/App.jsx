@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AboutPanel from "./components/AboutPanel";
+import AboutSitePage from "./components/AboutSitePage";
 import AssetCard from "./components/AssetCard";
 import AtAGlance, { AtAGlanceSkeleton } from "./components/AtAGlance";
 import AssetDetail from "./components/AssetDetail";
@@ -7,6 +8,7 @@ import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
 import MethodPage from "./components/MethodPage";
 import RefreshButton from "./components/RefreshButton";
+import SiteFooter from "./components/SiteFooter";
 import { RefreshContext } from "./hooks/useRefresh";
 import useMacroSnapshot from "./hooks/useMacroSnapshot";
 import { getAssetDetail, getOverviewAssets } from "./api/dashboardApi";
@@ -72,6 +74,8 @@ export default function App() {
   // Which asset the News history page is showing; null = not on that page.
   const [newsAssetId, setNewsAssetId] = useState(null);
   const [showMethod, setShowMethod] = useState(false);
+  // "About this site" page; the value is the part to scroll to (or "top").
+  const [aboutSection, setAboutSection] = useState(null);
   // Goes up whenever the page should fetch fresh data: every few minutes,
   // on coming back to the tab, or on the Refresh button. Everything that
   // fetches lists it as a dependency and swaps new data in without a flash.
@@ -215,6 +219,7 @@ export default function App() {
     setSelectedAssetId(null);
     setNewsAssetId(null);
     setShowMethod(false);
+    setAboutSection(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -222,6 +227,7 @@ export default function App() {
     markVisited(assetId);
     setNewsAssetId(null);
     setShowMethod(false);
+    setAboutSection(null);
     setSelectedAssetId(assetId);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -229,13 +235,23 @@ export default function App() {
   function handleOpenMethod() {
     setSelectedAssetId(null);
     setNewsAssetId(null);
+    setAboutSection(null);
     setShowMethod(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenAbout(section = "top") {
+    setSelectedAssetId(null);
+    setNewsAssetId(null);
+    setShowMethod(false);
+    setAboutSection(section);
+    if (section === "top") window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleOpenNews(assetId) {
     setSelectedAssetId(null);
     setShowMethod(false);
+    setAboutSection(null);
     setNewsAssetId(assetId || newsAssetId || assets[0]?.id || null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -265,7 +281,7 @@ export default function App() {
         <nav className="main-nav" aria-label="Primary">
           <button
             type="button"
-            className={!selectedAssetId && !newsAssetId && !showMethod ? "is-active" : ""}
+            className={!selectedAssetId && !newsAssetId && !showMethod && !aboutSection ? "is-active" : ""}
             onClick={handleBackToOverview}
           >
             Overview
@@ -316,7 +332,9 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {showMethod ? (
+        {aboutSection ? (
+          <AboutSitePage section={aboutSection} onOpenMethod={handleOpenMethod} />
+        ) : showMethod ? (
           <MethodPage onOpenNews={handleOpenNews} />
         ) : newsAssetId ? (
           <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
@@ -392,6 +410,8 @@ export default function App() {
           />
         ) : null}
       </main>
+
+      <SiteFooter onOpenAbout={handleOpenAbout} onOpenMethod={handleOpenMethod} />
     </div>
     </RefreshContext.Provider>
   );

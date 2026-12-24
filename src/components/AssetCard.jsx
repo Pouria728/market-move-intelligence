@@ -135,7 +135,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
                   <span>(24h)</span>
                 </p>
               </div>
-              <PriceAsOf time={asset.currentPriceTime} market={asset.market} />
+              <PriceAsOf time={asset.currentPriceTime} market={asset.market} symbol={asset.symbol} />
             </div>
           </div>
 
