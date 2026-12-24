@@ -58,7 +58,7 @@ export default function NewsTypes({ symbol, assetName, onShowKind }) {
         <p className="news-types__sentence">{newsTypesSentence(data, assetName)}</p>
       </div>
 
-      <div className="news-types__table-wrap">
+      <div className="news-types__table-wrap" tabIndex={0} role="region" aria-label="Kinds of news table (scrolls sideways)">
         <table className="news-types__table">
           <thead>
             <tr>

@@ -22,6 +22,22 @@ function formatPrice(value, symbol) {
  * (measured), and the AI's one-line reason - with how old that line is.
  * Tapping a row jumps to that asset's full card below.
  */
+// Same box, same rows, no data yet - shown while the overview loads so the
+// cards below don't get pushed down when the real box arrives.
+export function AtAGlanceSkeleton() {
+  return (
+    <section className="at-a-glance at-a-glance--loading" aria-hidden="true">
+      <header className="at-a-glance__header">
+        <h2>Right now</h2>
+      </header>
+      <div className="at-a-glance__rows">
+        <span className="at-a-glance__row at-a-glance__row--skeleton skeleton" />
+        <span className="at-a-glance__row at-a-glance__row--skeleton skeleton" />
+      </div>
+    </section>
+  );
+}
+
 export default function AtAGlance({ assets, macroRows }) {
   const now = useNow(60 * 1000);
   if (!assets?.length) return null;

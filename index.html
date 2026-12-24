@@ -4,12 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07111f" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
+    <meta
+      name="description"
+      content="Why are Bitcoin and NVIDIA moving? Plain-language explanations of the news behind each move - and an honest measurement of what each headline actually did to the price."
     />
+    <!-- Inter is served from this site, not from Google: no visitor data goes
+         to a third party (GDPR), and it is preloaded so text is drawn in it
+         from the start. "optional" means a slow connection keeps the system
+         font for this visit rather than redrawing the page when Inter lands. -->
+    <link rel="preload" href="/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: "Inter";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: optional;
+        src: url("/fonts/inter-latin-var.woff2") format("woff2");
+      }
+    </style>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307111f'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%237c5cff' stroke-width='2'/%3E%3Cpath d='M7 18h4l3-8 5 12 4-9 2 5h3' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
@@ -51,11 +63,12 @@
         inset: 0;
         pointer-events: none;
         /* First breath: the whole light rig opens out of the dark. */
-        animation: boot-open 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
-        transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 1.1s ease;
+        animation: boot-open 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+        transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
       }
-      /* Exhale: on the way out the light blooms brighter and wider. */
-      .boot.is-leaving .boot__breath { transform: scale(1.35); filter: brightness(1.7); }
+      /* Exhale: on the way out the light blooms wider. (No filter here:
+         a full-screen filter is redrawn on the main thread every frame.) */
+      .boot.is-leaving .boot__breath { transform: scale(1.35); }
 
       .boot__breath span {
         position: absolute;
@@ -161,7 +174,7 @@
         width: 96px;
         height: 96px;
         opacity: 0;
-        animation: boot-mark-in 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+        animation: boot-mark-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
         transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .boot.is-leaving .boot__mark { transform: scale(1.2); }
@@ -172,7 +185,7 @@
         border-radius: 50%;
         background: radial-gradient(circle, rgba(141, 120, 255, 0.6) 0%, rgba(105, 167, 255, 0.24) 38%, transparent 68%);
         opacity: 0;
-        animation: boot-glow 2.8s ease-in-out 0.6s infinite;
+        animation: boot-glow 2.8s ease-in-out 0.3s infinite;
       }
       .boot__core {
         position: absolute;
@@ -200,7 +213,7 @@
         stroke-dashoffset: 95;
         transform-origin: 16px 16px;
         transform: rotate(-90deg);
-        animation: boot-draw 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards;
+        animation: boot-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
       }
       /* A blurred copy of the ring underneath, glowing in time with the breath. */
       .boot__ring-glow {
@@ -209,7 +222,7 @@
         stroke-width: 3;
         filter: blur(2.5px);
         opacity: 0;
-        animation: boot-ring-glow 2.8s ease-in-out 1.5s infinite;
+        animation: boot-ring-glow 2.8s ease-in-out 0.7s infinite;
       }
       .boot__pulse {
         fill: none;
@@ -219,7 +232,7 @@
         stroke-linejoin: round;
         stroke-dasharray: 60;
         stroke-dashoffset: 60;
-        animation: boot-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.8s forwards;
+        animation: boot-draw 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.35s forwards;
       }
 
       /* ---- Text and progress ---- */
@@ -227,9 +240,9 @@
         margin: 0;
         font-size: 22px;
         font-weight: 700;
-        letter-spacing: 0.02em;
+        letter-spacing: -0.01em;
         opacity: 0;
-        animation: boot-title-in 1.4s cubic-bezier(0.16, 1, 0.3, 1) 1s forwards;
+        animation: boot-title-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
       }
       .boot__status {
         height: 18px;
@@ -237,7 +250,7 @@
         font-size: 13px;
         color: #8da0bc;
         opacity: 0;
-        animation: boot-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1.3s forwards;
+        animation: boot-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
       }
       .boot__status span { display: inline-block; transition: opacity 0.35s ease, transform 0.35s ease; }
       .boot__status span.is-swapping { opacity: 0; transform: translateY(-6px); }
@@ -249,7 +262,7 @@
         border-radius: 999px;
         background: rgba(122, 140, 166, 0.14);
         opacity: 0;
-        animation: boot-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1.4s forwards;
+        animation: boot-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.5s forwards;
       }
       .boot__bar-fill {
         position: absolute;
@@ -260,7 +273,7 @@
         box-shadow: 0 0 12px rgba(124, 92, 255, 0.6);
         /* Creeps towards 88% and slows down as it goes - it never claims to
            be done until the data really is (then .is-done takes it to 100%). */
-        animation: boot-progress 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.6s forwards;
+        animation: boot-progress 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.3s forwards;
       }
       .boot__bar-fill::after {
         content: "";
@@ -289,13 +302,15 @@
         from { opacity: 0; transform: translateY(8px); }
         to { opacity: 1; transform: translateY(0); }
       }
+      /* Only opacity and transform are animated: the graphics card handles
+         them, so the page stays responsive even on a slow phone. */
       @keyframes boot-mark-in {
-        from { opacity: 0; transform: scale(0.82); filter: blur(6px); }
-        to { opacity: 1; transform: scale(1); filter: blur(0); }
+        from { opacity: 0; transform: scale(0.82); }
+        to { opacity: 1; transform: scale(1); }
       }
       @keyframes boot-title-in {
-        from { opacity: 0; letter-spacing: 0.22em; filter: blur(4px); }
-        to { opacity: 1; letter-spacing: -0.01em; filter: blur(0); }
+        from { opacity: 0; transform: translateY(6px) scale(1.04); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
       }
       /* Slow in, hold, slow out, rest - the rhythm of a calm breath. */
       @keyframes boot-breathe {
@@ -331,6 +346,16 @@
       @media (max-width: 480px) {
         .boot__bar { width: 200px; }
         .boot__title { font-size: 19px; }
+      }
+
+      /* Phones: the light holds still (same colours, no breathing) - its
+         full-screen layers would otherwise be redrawn every frame on a slow
+         phone. The logo, title and progress bar still animate. */
+      @media (max-width: 640px) {
+        .boot__breath, .boot__rays { animation: none; }
+        .boot__breath span { animation: none !important; opacity: 0.75; will-change: auto; }
+        .boot__rays { opacity: 0.5; }
+        .boot__motes { display: none; }
       }
 
       @media (prefers-reduced-motion: reduce) {

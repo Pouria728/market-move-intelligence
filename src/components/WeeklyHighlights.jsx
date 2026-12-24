@@ -223,7 +223,7 @@ export default function WeeklyHighlights({ items, priceDigits = 2, assetName, co
     <div className="weekly-highlights">
       <div className="weekly-highlights__header">
         <p className="panel__eyebrow">This week's biggest movers</p>
-        <h4>Headlines that actually moved price</h4>
+        <h3>Headlines that actually moved price</h3>
         <p className="weekly-highlights__intro">
           {hasDecisiveMove
             ? "Ranked by the real move after benchmark adjustment, 1h and 24h after each headline - not how loud it sounded, how much it actually mattered. Each one is a different stretch of time, so one big day is never listed twice."

@@ -27,7 +27,10 @@ export default function useRevealOnScroll() {
           observer.disconnect();
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -60px 0px" }
+      // Any part on screen (not a share of the element): on a phone a card
+      // is thousands of pixels tall, so even 8% of it may never fit in the
+      // visible strip - and the visitor would stare at an empty space.
+      { threshold: 0, rootMargin: "0px 0px -60px 0px" }
     );
 
     observer.observe(node);

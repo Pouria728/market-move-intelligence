@@ -2,8 +2,10 @@
 
 // Long enough for the logo to finish drawing itself, so a fast API never
 // produces a half-drawn flash; short enough that nobody waits on purpose.
-const MIN_VISIBLE_MS = 2400; // the opening (logo, title) finishes at ~2.4s
-const DONE_HOLD_MS = 450; // lets the bar visibly reach 100% before fading
+// Nobody should wait on purpose: the opening is timed to finish in ~1s,
+// about as long as the data usually takes anyway.
+const MIN_VISIBLE_MS = 1000; // the opening (logo, title) finishes at ~0.95s
+const DONE_HOLD_MS = 250; // lets the bar visibly reach 100% before fading
 const FADE_MS = 1150; // matches the .boot exit transition in index.html
 
 let dismissPromise = null;

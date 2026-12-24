@@ -1645,7 +1645,7 @@ body::before {
   gap: 4px;
 }
 
-.weekly-highlights__header h4 {
+.weekly-highlights__header h3 {
   margin: 0;
   font-size: 19px;
   font-weight: 700;
@@ -2941,8 +2941,11 @@ body::before {
   border-color: color-mix(in srgb, var(--asset-accent) 18%, transparent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-ambient span { animation: none; }
+/* Phones and reduced motion: the light stays, but holds still. Breathing
+   layers this size are redrawn every frame, which a slow phone feels as
+   a frozen page while the data loads. */
+@media (prefers-reduced-motion: reduce), (max-width: 640px) {
+  .app-ambient span { animation: none; opacity: 0.8; will-change: auto; }
 }
 
 /* ==== Heat: light that points at what matters (see src/utils/heat.js) ==== */
@@ -5558,4 +5561,28 @@ body::before {
 
 .cloud-spend__value small {
   color: var(--muted);
+}
+
+/* Placeholder rows for the "Right now" box while the data loads - sized
+   like the real rows at each width, so nothing moves when they arrive. */
+.at-a-glance--loading { animation: none; }
+.at-a-glance__row--skeleton { display: block; min-height: 68px; pointer-events: none; }
+@media (max-width: 1180px) { .at-a-glance__row--skeleton { min-height: 132px; } }
+@media (max-width: 640px) { .at-a-glance__row--skeleton { min-height: 170px; } }
+
+/* Sideways-scrolling tables can be reached with the keyboard (WCAG 2.1.1);
+   show where focus is when they are. */
+.business__table-wrap:focus-visible,
+.news-types__table-wrap:focus-visible {
+  outline: 2px solid var(--accent, #7c5cff);
+  outline-offset: 2px;
+}
+
+/* Explanation words reached with the keyboard show where focus is.
+   !important because glossary words reset all their styles above
+   (all: unset !important), which would otherwise remove the ring too. */
+.tooltip-trigger:focus-visible {
+  outline: 2px solid var(--accent, #7c5cff) !important;
+  outline-offset: 2px !important;
+  border-radius: 4px !important;
 }

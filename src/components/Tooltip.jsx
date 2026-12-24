@@ -1,8 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 // How far the bubble must stay from the screen edge, in px.
 const VIEWPORT_MARGIN = 12;
+
+// Anything the keyboard can already reach on its own.
+const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
 
 // Rendered into <body> (not next to the trigger) for the same reason
 // CategorySelect's menu is: panels clip overflow for their rounded corners,
@@ -11,6 +14,14 @@ export default function Tooltip({ text, children, block = false }) {
   const [style, setStyle] = useState(null);
   const triggerRef = useRef(null);
   const bubbleRef = useRef(null);
+  const bubbleId = useId();
+  // Plain words (a glossary term, a label) get their own Tab stop so the
+  // explanation is reachable without a mouse; a wrapped button or link
+  // already has one, and a second stop around it would only be noise.
+  const [ownTabStop, setOwnTabStop] = useState(false);
+  useLayoutEffect(() => {
+    if (triggerRef.current) setOwnTabStop(!triggerRef.current.querySelector(FOCUSABLE));
+  }, [text]);
 
   // The bubble is centered on the trigger via a CSS transform
   // (translateX(-50%)). That's fine almost everywhere, but a trigger near
@@ -46,10 +57,14 @@ export default function Tooltip({ text, children, block = false }) {
       if (triggerRef.current && !triggerRef.current.contains(event.target)) setStyle(null);
     };
     const close = () => setStyle(null);
+    // Escape closes it without moving focus (WCAG 1.4.13).
+    const closeOnEscape = (event) => event.key === "Escape" && setStyle(null);
     document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("scroll", close, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("scroll", close);
     };
   }, [isOpen]);
@@ -86,11 +101,13 @@ export default function Tooltip({ text, children, block = false }) {
       onPointerUp={onPointerUp}
       onFocus={show}
       onBlur={hide}
+      tabIndex={ownTabStop ? 0 : undefined}
+      aria-describedby={isOpen ? bubbleId : undefined}
     >
       {children}
       {style
         ? createPortal(
-            <span ref={bubbleRef} className="tooltip-bubble" role="tooltip" style={style}>
+            <span ref={bubbleRef} id={bubbleId} className="tooltip-bubble" role="tooltip" style={style}>
               {text}
             </span>,
             document.body

@@ -131,7 +131,7 @@ export default function BusinessSnapshot({ asset }) {
         </p>
       </div>
 
-      <div className="business__table-wrap">
+      <div className="business__table-wrap" tabIndex={0} role="region" aria-label="Quarterly results table (scrolls sideways)">
         <table className="business__table">
           <thead>
             <tr>

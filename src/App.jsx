@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AboutPanel from "./components/AboutPanel";
 import AssetCard from "./components/AssetCard";
-import AtAGlance from "./components/AtAGlance";
+import AtAGlance, { AtAGlanceSkeleton } from "./components/AtAGlance";
 import AssetDetail from "./components/AssetDetail";
 import DataFreshnessBadge from "./components/DataFreshnessBadge";
 import NewsHistoryPage from "./components/NewsHistoryPage";
@@ -28,6 +28,9 @@ function BrandMark() {
     </div>
   );
 }
+
+// The assets the dashboard covers, shown in the menu before the data arrives.
+const PLACEHOLDER_SYMBOLS = ["BTC", "NVDA"];
 
 // Placeholder shaped like an asset card, shown while data is on its way -
 // the page keeps its layout instead of jumping when the real card lands.
@@ -268,16 +271,24 @@ export default function App() {
             Overview
           </button>
 
-          {assets.map((asset) => (
-            <button
-              key={asset.id}
-              type="button"
-              className={selectedAssetId === asset.id ? "is-active" : ""}
-              onClick={() => handleOpenAssetDetail(asset.id)}
-            >
-              {asset.symbol}
-            </button>
-          ))}
+          {assets.length > 0
+            ? assets.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  className={selectedAssetId === asset.id ? "is-active" : ""}
+                  onClick={() => handleOpenAssetDetail(asset.id)}
+                >
+                  {asset.symbol}
+                </button>
+              ))
+            : // Same buttons, disabled, while the data loads - so the menu
+              // doesn't grow (and push the page down) when the data arrives.
+              PLACEHOLDER_SYMBOLS.map((symbol) => (
+                <button key={symbol} type="button" disabled>
+                  {symbol}
+                </button>
+              ))}
 
           <button
             type="button"
@@ -311,7 +322,11 @@ export default function App() {
           <NewsHistoryPage assets={assets} assetId={newsAssetId} onAssetChange={setNewsAssetId} />
         ) : !selectedAssetId ? (
           <section className="overview-page">
-            {!overviewLoading && !overviewError ? <AtAGlance assets={assets} macroRows={macroRows} /> : null}
+            {overviewLoading ? (
+              <AtAGlanceSkeleton />
+            ) : !overviewError ? (
+              <AtAGlance assets={assets} macroRows={macroRows} />
+            ) : null}
 
             {overviewLoading ? (
               <div className="overview-stack">
