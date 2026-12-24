@@ -45,6 +45,15 @@ def _words(text: str) -> set:
     return set(_WORD.findall((text or "").lower()))
 
 
+_SIGN_NOTE = re.compile(r"\((?:good|bad) sign:[^)]*\)?", re.IGNORECASE)
+
+
+def _item_words(item: str) -> set:
+    """Words of a watch item without its "(good sign: ...; bad sign: ...)"
+    note, so a short and a long wording of one item count as the same."""
+    return _words(_SIGN_NOTE.sub(" ", item or ""))
+
+
 def _overlap(a: set, b: set) -> float:
     union = a | b
     return len(a & b) / len(union) if union else 0.0
@@ -69,16 +78,16 @@ def find_headline(title: str, headlines: list[dict]) -> Optional[dict]:
 def first_raised(item: str, moods: list[dict], before: datetime.datetime) -> Optional[datetime.datetime]:
     """When this watch item (or a rewording of it) first appeared, going
     back through the unbroken run of summaries that kept it."""
-    words = _words(item)
+    words = _item_words(item)
     earliest = None
     for mood in sorted(moods, key=lambda m: m["Record_Time"], reverse=True):
         if mood["Record_Time"] >= before:
             continue
         try:
-            items = json.loads(mood["Watch_Items_JSON"] or "[]")
+            items = json.loads(mood.get("Watch_Items_JSON") or "[]")
         except ValueError:
             items = []
-        if any(_overlap(words, _words(i.get("item", ""))) >= SAME_ITEM for i in items if isinstance(i, dict)):
+        if any(_overlap(words, _item_words(i.get("item", ""))) >= SAME_ITEM for i in items if isinstance(i, dict)):
             earliest = mood["Record_Time"]
         elif earliest is not None:
             break
@@ -95,6 +104,58 @@ def _price_at(symbol: str, moment: datetime.datetime) -> Optional[float]:
 
 def _change(a: Optional[float], b: Optional[float]) -> Optional[float]:
     return round((b - a) / a * 100, 2) if a and b else None
+
+
+def pick_verdicts(moods: list[dict], headlines: list[dict]):
+    """Pick the verdict to show for each watched item.
+
+    Newest summaries win, but only among real verdicts: a later "no news yet"
+    must not wipe out an earlier verdict that rests on a real headline (the
+    AI only reads the last 48 hours, so it forgets older evidence). An item
+    counts as still waiting only if no summary ever resolved it.
+    Returns (verdicts, waiting, dropped); each verdict is
+    (mood, followup, item, evidence_headline)."""
+    verdicts = []
+    resolved_words: list[set] = []
+    pending_words: list[set] = []
+    dropped = 0
+    for mood in sorted(moods, key=lambda m: m["Record_Time"], reverse=True):
+        try:
+            followups = json.loads(mood.get("Watch_Followups_JSON") or "[]")
+        except ValueError:
+            continue
+        for f in followups if isinstance(followups, list) else []:
+            item = (f.get("item") or "").strip() if isinstance(f, dict) else ""
+            if not item:
+                continue
+            words = _item_words(item)
+            if any(_overlap(words, s) >= SAME_ITEM for s in resolved_words):
+                continue
+            if f.get("outcome") not in OUTCOMES:
+                if not any(_overlap(words, s) >= SAME_ITEM for s in pending_words):
+                    pending_words.append(words)
+                continue
+            window = [
+                h for h in headlines
+                if mood["Record_Time"] - EVIDENCE_WINDOW <= h["Published_Time"] <= mood["Record_Time"]
+            ]
+            evidence = find_headline(f.get("evidence", ""), window)
+            if evidence is None:
+                dropped += 1   # the AI named a headline we don't have - don't show it
+                continue
+            raised = first_raised(item, moods, mood["Record_Time"])
+            if raised is not None and evidence["Published_Time"] < raised:
+                # The headline came before we started watching - often the very
+                # news that created the item. Not an outcome; don't show it.
+                dropped += 1
+                continue
+            resolved_words.append(words)
+            verdicts.append((mood, f, item, evidence))
+    waiting = sum(
+        1 for p in pending_words
+        if not any(_overlap(p, s) >= SAME_ITEM for s in resolved_words)
+    )
+    return verdicts, waiting, dropped
 
 
 def _compute(symbol: str) -> dict:
@@ -120,53 +181,27 @@ def _compute(symbol: str) -> dict:
     )
 
     resolved: list[dict] = []
-    waiting = 0
-    seen: list[set] = []
-    dropped = 0
-    # Newest summaries first: the latest verdict on an item wins.
-    for mood in sorted(moods, key=lambda m: m["Record_Time"], reverse=True):
-        try:
-            followups = json.loads(mood.get("Watch_Followups_JSON") or "[]")
-        except ValueError:
-            continue
-        for f in followups if isinstance(followups, list) else []:
-            item = (f.get("item") or "").strip() if isinstance(f, dict) else ""
-            if not item:
-                continue
-            words = _words(item)
-            if any(_overlap(words, s) >= SAME_ITEM for s in seen):
-                continue
-            seen.append(words)
-            if f.get("outcome") not in OUTCOMES:
-                waiting += 1
-                continue
-            window = [
-                h for h in headlines
-                if mood["Record_Time"] - EVIDENCE_WINDOW <= h["Published_Time"] <= mood["Record_Time"]
-            ]
-            evidence = find_headline(f.get("evidence", ""), window)
-            if evidence is None:
-                dropped += 1   # the AI named a headline we don't have - don't show it
-                continue
-            raised = first_raised(item, moods, mood["Record_Time"]) or mood["Record_Time"]
-            price_raised = _price_at(symbol, raised)
-            resolved.append(
-                {
-                    "Item": item,
-                    "Outcome": f["outcome"],
-                    "First_Raised": raised.isoformat(),
-                    "Reported": mood["Record_Time"].isoformat(),
-                    "Evidence": {
-                        "Title": evidence["Article_Title"],
-                        "Source": evidence.get("Source_Name"),
-                        "Url": evidence.get("Source_URL"),
-                        "Time": evidence["Published_Time"].isoformat(),
-                        "Rating": impact.normalize_sentiment(evidence.get("Sentiment")),
-                    },
-                    "Price_Change_To_News_Percent": _change(price_raised, _price_at(symbol, evidence["Published_Time"])),
-                    "Price_Change_Since_Percent": _change(price_raised, _price_at(symbol, now)),
-                }
-            )
+    verdicts, waiting, dropped = pick_verdicts(moods, headlines)
+    for mood, f, item, evidence in verdicts:
+        raised = first_raised(item, moods, mood["Record_Time"]) or mood["Record_Time"]
+        price_raised = _price_at(symbol, raised)
+        resolved.append(
+            {
+                "Item": item,
+                "Outcome": f["outcome"],
+                "First_Raised": raised.isoformat(),
+                "Reported": mood["Record_Time"].isoformat(),
+                "Evidence": {
+                    "Title": evidence["Article_Title"],
+                    "Source": evidence.get("Source_Name"),
+                    "Url": evidence.get("Source_URL"),
+                    "Time": evidence["Published_Time"].isoformat(),
+                    "Rating": impact.normalize_sentiment(evidence.get("Sentiment")),
+                },
+                "Price_Change_To_News_Percent": _change(price_raised, _price_at(symbol, evidence["Published_Time"])),
+                "Price_Change_Since_Percent": _change(price_raised, _price_at(symbol, now)),
+            }
+        )
     return {
         "Asset_Symbol": symbol,
         "Items": resolved[:MAX_ITEMS],
