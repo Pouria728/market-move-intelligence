@@ -62,7 +62,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**178 tests, in seventeen groups:**
+**180 tests, in eighteen groups:**
 
 | What is tested | Examples |
 |---|---|
@@ -83,6 +83,7 @@ python -m pytest
 | **The app loads** ([`test_app_loads.py`](backend/tests/test_app_loads.py)) | The whole API imports and lists its routes - catches circular imports that single-module tests miss |
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
+| **One trading calendar** ([`test_workflow_calendar.py`](backend/tests/test_workflow_calendar.py)) | The holidays and early closes the n8n prompt uses to tell the AI "the market is closed" match the site's own calendar |
 
 **Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
 
@@ -188,7 +189,7 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (178 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
+**Verification** — pytest (180 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
 
 ## Known limitations / what's next
 
