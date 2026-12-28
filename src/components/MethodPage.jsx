@@ -110,7 +110,7 @@ export default function MethodPage({ onOpenNews }) {
           <p>
             Prices often move because <i>everything</i> is moving - a good day for tech lifts NVIDIA whatever the
             news says. So from each move we subtract what similar things did over the very same minutes. What is left
-            is the headline's own effect.
+            is what we compare with the AI's call. Other news from the same hours can still be part of it.
           </p>
           {btc && nvda ? (
             <ul className="method__list">
@@ -241,7 +241,7 @@ export default function MethodPage({ onOpenNews }) {
 
         <Step number={7} title="What we don't do, and the limits">
           <ul className="method__list">
-            <li>No buy or sell signals and no price predictions - only what already happened, measured.</li>
+            <li>No buy or sell signals and no price targets. The AI guesses up or down so that we can grade it - treat that as a guess being tested, not as advice.</li>
             <li>
               The AI's summaries (what is happening, why it is moving) are written text, not measurements. Each one
               shows when it was written and links to the headlines it came from.

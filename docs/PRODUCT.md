@@ -37,7 +37,7 @@ Every screen serves at least one of them:
 - No buy or sell signals.
 - No price charts - TradingView does that better; we complement it.
 - No long list of assets - two assets, covered in depth.
-- No price predictions - we explain and we measure.
+- No price targets or "it will open lower" sentences - the AI's up/down guess exists only to be graded in public.
 
 ## Rule for new ideas
 

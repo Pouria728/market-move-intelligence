@@ -76,7 +76,7 @@ export function outcomeMeta(outcome) {
 // statistically-sized "meaningful move" bar that's tuned per asset.
 const OUTCOME_DESCRIPTIONS = {
   Confirmed:
-    "The price actually moved the way the AI's Bullish or Bearish call expected, and by enough to count as a real, meaningful move - not just normal day-to-day noise for this asset.",
+    "The price actually moved the way the AI's Bullish or Bearish call expected, and by enough to count as a real, meaningful move - not just normal day-to-day noise for this asset. It shows the call fitted the price, not that this headline caused the move.",
   "Against Call":
     "The price moved by a meaningful amount, but in the opposite direction from what the AI's Bullish or Bearish call expected. In plain terms: the call was wrong.",
   Inconclusive:
@@ -222,10 +222,18 @@ function priceTakeaway(item, assetName) {
   // happened" would read as wrong next to the raw prices - say it's relative.
   const isRelative = verb !== moveVerb(change);
 
+  // Both numbers in one sentence: the page shows the plain move and the move
+  // against peers side by side, and readers couldn't tell which one counts.
+  const peerUsed = hasDailyRead ? item.benchmarkUsed24h : item.benchmarkUsed1h;
+  const sizes =
+    peerUsed && Number.isFinite(rawChange)
+      ? ` The plain move was ${formatPercent(rawChange)}; compared with ${BENCHMARK_PEERS[peerUsed] || "its benchmark"} it was ${formatPercent(change)}, and that second number is the one we judge.`
+      : "";
+
   if (item.outcome === "Confirmed") {
     return isRelative
-      ? `The AI called a ${direction} here, and measured against its peers that's what happened - ${assetName} ended up ${verb} ${windowPhrase}.`
-      : `The AI called a ${direction} here, and that's exactly what happened - ${assetName} ended up ${verb} ${windowPhrase}.`;
+      ? `The AI called a ${direction} here, and measured against its peers the price fitted that call - ${assetName} ended up ${verb} ${windowPhrase}.${sizes}`
+      : `The AI called a ${direction} here, and the price went that way - ${assetName} ended up ${verb} ${windowPhrase}.${sizes}`;
   }
 
   return isRelative
@@ -241,7 +249,7 @@ export function benchmarkDescription(benchmarkSymbol) {
     return null;
   }
 
-  return `This percentage is the asset's own raw price move with ${benchmarkSymbol}'s move over the same time window subtracted out. The goal is to isolate what this specific headline actually did, separate from a broader move the whole sector or market was already making anyway - so a rally that lifts almost everything isn't mistakenly credited to this one story.`;
+  return `This percentage is the asset's own raw price move with ${benchmarkSymbol}'s move over the same time window subtracted out. The goal is to take out a broader move the whole sector or market was already making anyway - so a rally that lifts almost everything isn't mistakenly credited to this one story. Other news from the same hours can still be part of what is left.`;
 }
 
 // What each short context/news tag actually means - the label alone (e.g.

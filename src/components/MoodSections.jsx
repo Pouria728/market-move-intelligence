@@ -79,32 +79,33 @@ export function RisksSection({ asset }) {
   );
 }
 
-function Scenario({ label, tone, scenario }) {
-  if (!scenario.text) {
+function Trigger({ label, tone, text }) {
+  if (!text) {
     return null;
   }
   return (
     <article className={`scenario scenario--${tone}`}>
       <span>{label}</span>
-      <p><Explain text={scenario.text} /></p>
-      {scenario.trigger ? <p className="scenario__trigger">{scenario.trigger}</p> : null}
+      <p><Explain text={text} /></p>
     </article>
   );
 }
 
+// The AI also writes what it thinks the price will do in each scenario. That
+// text is deliberately NOT shown: the site promises no price predictions, so
+// it names the events that could matter and leaves the price out.
 export function OutlookSection({ asset, wide = false }) {
   const mood = asset.structuredMood;
-  const structured = mood && mood.scenarios.base.text;
+  const structured = mood && (mood.scenarios.better.trigger || mood.scenarios.worse.trigger);
 
   return (
     <section className={`panel detail-section${wide ? " detail-section--wide" : ""}`}>
-      <p className="detail-section__index">5. Outlook / future scenarios</p>
+      <p className="detail-section__index">5. What could change things</p>
       {structured ? (
         <>
           <div className="scenario-grid">
-            <Scenario label="Most likely" tone="base" scenario={mood.scenarios.base} />
-            <Scenario label="If things go better" tone="better" scenario={mood.scenarios.better} />
-            <Scenario label="If things go worse" tone="worse" scenario={mood.scenarios.worse} />
+            <Trigger label="What could help" tone="better" text={mood.scenarios.better.trigger} />
+            <Trigger label="What could hurt" tone="worse" text={mood.scenarios.worse.trigger} />
           </div>
           {mood.caseForUp || mood.caseForDown ? (
             <div className="detail-split case-split">
@@ -124,20 +125,7 @@ export function OutlookSection({ asset, wide = false }) {
           ) : null}
         </>
       ) : (
-        <div className="scenario-grid">
-          <article>
-            <span>Base case</span>
-            <p><Explain text={asset.outlook.base} /></p>
-          </article>
-          <article>
-            <span>Bull case</span>
-            <p><Explain text={asset.outlook.bull} /></p>
-          </article>
-          <article>
-            <span>Bear case</span>
-            <p><Explain text={asset.outlook.bear} /></p>
-          </article>
-        </div>
+        <p>The latest summary does not name a specific event to look out for.</p>
       )}
     </section>
   );

@@ -1,5 +1,4 @@
 import React from "react";
-import useCountUp from "../hooks/useCountUp";
 import ConfidenceCheck from "./ConfidenceCheck";
 import Explain from "./Explain";
 import { baselineDetail, baselineSentence } from "../utils/impactFormat";
@@ -13,10 +12,6 @@ function formatPercent(value) {
 }
 
 export default function TrackRecordSummary({ trackRecord }) {
-  // Hooks run every render regardless of the early return below, so the
-  // fallback keeps this safe when there's no track record yet.
-  const animatedAccuracy = useCountUp(trackRecord?.directionalAccuracyPercent ?? 0, { duration: 1100 });
-
   if (!trackRecord || trackRecord.totalSignals === 0) {
     return null;
   }
@@ -56,7 +51,7 @@ export default function TrackRecordSummary({ trackRecord }) {
           </p>
           <h4>
             {directionalAccuracyPercent !== null
-              ? `${formatPercent(animatedAccuracy)} directional accuracy`
+              ? `${formatPercent(directionalAccuracyPercent)} directional accuracy`
               : "Not enough decisive calls yet"}
           </h4>
           {decisiveMoves > 0 ? (

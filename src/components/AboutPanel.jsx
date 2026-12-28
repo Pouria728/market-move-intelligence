@@ -66,8 +66,8 @@ export default function AboutPanel() {
                   <section>
                     <p className="about-modal__label">What this isn't</p>
                     <p>
-                      Not trading advice. There are no buy or sell signals, no price predictions,
-                      and nothing on this site should be read as a recommendation.
+                      Not trading advice. There are no buy or sell signals and no price targets. The AI does
+                      guess whether news points up or down, and we publish how often it was wrong. Nothing on this site should be read as a recommendation.
                     </p>
                   </section>
 

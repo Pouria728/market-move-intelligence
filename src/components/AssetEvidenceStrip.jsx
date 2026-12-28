@@ -88,7 +88,7 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
 
       {topHighlight ? (
         <div className="evidence-strip__highlight">
-          <p className="detail-section__index">The headline that moved {asset.name} most this week</p>
+          <p className="detail-section__index">{asset.name}'s biggest move this week came after this headline</p>
           <p className="evidence-strip__headline">
             {topHighlight.sourceUrl ? (
               <a href={topHighlight.sourceUrl} target="_blank" rel="noreferrer">
@@ -99,13 +99,19 @@ export default function AssetEvidenceStrip({ asset, onOpenNews }) {
             )}
           </p>
           {takeaway ? <p className="evidence-strip__aside"><Explain text={takeaway} /></p> : null}
+          {topHighlight.sameMoveHeadlines > 0 ? (
+            <p className="evidence-strip__aside">
+              {topHighlight.sameMoveHeadlines === 1 ? "1 other headline" : `${topHighlight.sameMoveHeadlines} other headlines`}
+              {" "}came out in the same stretch of prices - we can't tell which of them, if any, caused the move.
+            </p>
+          ) : null}
           {highlightOutcome ? (
             <span className={`outcome-pill outcome-pill--${highlightOutcome.tone}`}>{highlightOutcome.label}</span>
           ) : null}
         </div>
       ) : asset.missing?.includes("weeklyHighlights") ? (
         <div className="evidence-strip__highlight">
-          <p className="detail-section__index">The headline that moved {asset.name} most this week</p>
+          <p className="detail-section__index">{asset.name}'s biggest move this week came after this headline</p>
           <PartUnavailable />
         </div>
       ) : null}

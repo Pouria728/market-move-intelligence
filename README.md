@@ -41,7 +41,7 @@ Reading financial news is easy. Knowing whether it actually *mattered* is not. T
 This isn't just a CRUD app wired to an LLM. A few things it does that most portfolio projects don't bother with:
 
 - **LLM-powered classification and synthesis, not a single prompt-and-done call.** Two separate Gemini agents - one classifies individual headlines (sentiment, importance, category) from engineered prompts with explicit voice/style rules and worked examples; the other periodically synthesizes 48 hours of signals into one coherent "state of the asset" read, reconciling cases where news tone and actual price action disagree instead of papering over them.
-- **Benchmark-adjusted impact measurement.** Raw price moves are misleading - a stock drop during a sector-wide selloff isn't the headline's fault. Every measured reaction is computed against a live sector benchmark (SOX / ETH+QQQ) to isolate what a specific story actually caused.
+- **Benchmark-adjusted impact measurement.** Raw price moves are misleading - a stock drop during a sector-wide selloff isn't the headline's fault. Every measured reaction is computed against a live sector benchmark (SOX / ETH+QQQ) to take the broader market out. What is left is a move that followed the story, not proof that the story caused it.
 - **A noise bar that follows the market's weather.** A move only counts as a headline's effect if it beats what ordinary moves reached 19 times in 20 over the 60 days before it - an event-study estimation window, taken from the readings themselves rather than a bell-curve formula (market moves have fat tails). One fixed bar had been counting December's turbulence as news: with the rolling bar, Bitcoin's clear moves went from 70 to 33.
 - **A self-grading AI, not a black box.** The dashboard tracks its own historical accuracy per confidence bucket and surfaces when its stated confidence *doesn't* predict real-world accuracy - a calibration check most AI-powered products never build, because the honest answer is sometimes unflattering.
 - **Full data pipeline, not a static dataset.** RSS ingestion → dedup → LLM classification → SQL persistence → REST API → React, running on a live schedule, not a one-time notebook export.
@@ -101,7 +101,7 @@ Every endpoint passes. Planting a silent failure on purpose makes it fail. Separ
 
 - Not a charting tool - it deliberately doesn't replace TradingView, it reads alongside it.
 - Not trading advice - there are no buy/sell signals anywhere in this project, by design.
-- Not a price predictor - it explains what already happened and how reliable the AI's read of it has been, nothing more.
+- Not a price-target tool - the AI's up/down guess exists only to be graded in public. The site explains what already happened and how reliable the AI's read of it has been, nothing more.
 
 ## How it works
 

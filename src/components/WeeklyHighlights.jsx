@@ -96,7 +96,7 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
               {item.sameMoveHeadlines === 1
                 ? "1 other headline came out in the same stretch of prices"
                 : `${item.sameMoveHeadlines} other headlines came out in the same stretch of prices`}
-              {" "}- the move is listed only once.
+              {" "}- we can't tell which of them, if any, caused the move.
             </p>
           ) : null}
           {item.summary && item.summary !== item.title ? (
@@ -193,8 +193,8 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
               The raw price move over that window was{" "}
               {formatPercent(item.rawChange24hPercent ?? item.rawChange1hPercent)}, but{" "}
               {item.benchmarkSymbol} moved on its own too. The {formatPercent(headlineChange)} above
-              is the raw move minus the benchmark's - this headline's own effect, not the broader
-              market's.
+              is the raw move minus the benchmark's - what is left once the broader market is taken
+              out. Other news can still be part of it.
             </p>
           ) : null}
 
@@ -223,10 +223,10 @@ export default function WeeklyHighlights({ items, priceDigits = 2, assetName, co
     <div className="weekly-highlights">
       <div className="weekly-highlights__header">
         <p className="panel__eyebrow">This week's biggest movers</p>
-        <h3>Headlines that actually moved price</h3>
+        <h3>The biggest price moves, and the headlines before them</h3>
         <p className="weekly-highlights__intro">
           {hasDecisiveMove
-            ? "Ranked by the real move after benchmark adjustment, 1h and 24h after each headline - not how loud it sounded, how much it actually mattered. Each one is a different stretch of time, so one big day is never listed twice."
+            ? "Ranked by how far price moved after each headline, compared with similar assets. A move after a headline is not proof that the headline caused it. Each one is a different stretch of time, so one big day is never listed twice."
             : "It's been a quiet week - even the biggest relative moves below were still too small to call decisively. Ranked by size anyway, for context."}
         </p>
       </div>

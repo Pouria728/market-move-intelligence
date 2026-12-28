@@ -25,7 +25,6 @@ import ConfidenceCalibration from "./ConfidenceCalibration";
 import MacroTakeaway from "./MacroTakeaway";
 import RangeToggle from "./RangeToggle";
 import Tooltip from "./Tooltip";
-import useCountUp from "../hooks/useCountUp";
 import useNewSinceLastVisit from "../hooks/useNewSinceLastVisit";
 import usePriceStats, { PRICE_RANGE_OPTIONS } from "../hooks/usePriceStats";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
@@ -71,13 +70,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
   const newsHeat = headlineHeat(latestImpact);
   const priceHeat = moveHeat(asset.change24h);
   const cardHeat = hottest(newsHeat, priceHeat);
-  // Numbers only start moving once the card is really on screen (boot
-  // screen gone, scrolled into view), then arrive one after another:
-  // price first, the 24h change with it, the range bar, then confidence.
   const isShown = ready && isVisible;
-  const animatedPrice = useCountUp(asset.currentPrice, { start: isShown, delay: 250, duration: 2600 });
-  const animatedChange = useCountUp(asset.change24h, { start: isShown, delay: 450, duration: 2000 });
-  const animatedConfidence = useCountUp(asset.confidence, { start: isShown, delay: 900, duration: 2200 });
   const newSinceLastVisit = useNewSinceLastVisit(asset.id, asset.recentImpacts);
   // Whether enough decided calls exist at this confidence level to trust the
   // number - an unverified confidence gets a visibly muted bar instead of
@@ -128,10 +121,10 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
                   asset.change24h
                 )}`}
               >
-                <strong>{formatCurrency(animatedPrice, priceDigits)}</strong>
+                <strong>{formatCurrency(asset.currentPrice, priceDigits)}</strong>
                 <p className={`asset-change ${changeClass(asset.change24h)}`}>
                   <ChangeSymbol value={asset.change24h} />{" "}
-                  {changeDirection(asset.change24h) === "flat" ? "0.00" : Math.abs(animatedChange).toFixed(2)}%{" "}
+                  {changeDirection(asset.change24h) === "flat" ? "0.00" : Math.abs(asset.change24h).toFixed(2)}%{" "}
                   <span>(24h)</span>
                 </p>
               </div>
@@ -262,7 +255,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
               <Tooltip
                 text={confidenceNumberDescription(asset.confidence, asset.moodTrackRecord?.confidenceBreakdown)}
               >
-                <strong>{Math.round(animatedConfidence)}%</strong>
+                <strong>{Math.round(asset.confidence)}%</strong>
               </Tooltip>
             </div>
             <Tooltip
@@ -272,7 +265,7 @@ export default function AssetCard({ asset, macroRows, onOpen, onOpenNews, ready 
               <div className="confidence-meter__track">
                 <div
                   className={`confidence-meter__fill${confidenceIsUnverified ? " confidence-meter__fill--unverified" : ""}`}
-                  style={{ width: `${Math.max(0, Math.min(100, animatedConfidence))}%` }}
+                  style={{ width: `${Math.max(0, Math.min(100, asset.confidence))}%` }}
                 />
               </div>
             </Tooltip>

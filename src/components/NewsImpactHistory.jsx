@@ -338,8 +338,8 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
               The raw price move over that window was{" "}
               {formatPercent(item.rawChange24hPercent ?? item.rawChange1hPercent)}, but{" "}
               {item.benchmarkSymbol} moved on its own too. The {formatPercent(headlineChange)} above
-              is the raw move minus the benchmark's - this headline's own effect, not the broader
-              market's.
+              is the raw move minus the benchmark's - what is left once the broader market is taken
+              out. Other news can still be part of it.
             </p>
           ) : null}
 
@@ -394,7 +394,7 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
   return (
     <div className="impact-panel">
       {missing.includes("weeklyHighlights") ? (
-        <PartUnavailable panel title="Headlines that actually moved price" />
+        <PartUnavailable panel title="The biggest price moves, and the headlines before them" />
       ) : (
         <WeeklyHighlights
           items={weeklyHighlights}

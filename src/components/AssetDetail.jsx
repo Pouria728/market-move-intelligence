@@ -10,7 +10,6 @@ import AssetIcon from "./AssetIcon";
 import AiFreshness from "./AiFreshness";
 import { SourcesLine } from "./ClaimSources";
 import PriceAsOf from "./PriceAsOf";
-import useCountUp from "../hooks/useCountUp";
 import usePriceStats, { PRICE_RANGE_OPTIONS } from "../hooks/usePriceStats";
 import { handleSpotlightMove } from "../utils/spotlight";
 import ConfidenceCalibration from "./ConfidenceCalibration";
@@ -42,8 +41,6 @@ function formatCurrency(value, digits = 2) {
 
 export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
   const priceDigits = asset.symbol === "BTC" ? 0 : 2;
-  const animatedPrice = useCountUp(asset.currentPrice);
-  const animatedConfidence = useCountUp(asset.confidence);
   const confidenceCalibrated = getCalibratedConfidence(asset.confidence, asset.moodTrackRecord?.confidenceBreakdown);
   const confidenceIsUnverified = !confidenceCalibrated || !confidenceCalibrated.isReliable;
   const { hours: rangeHours, setHours: setRangeHours, stats: rangeStats } = usePriceStats(asset.symbol, {
@@ -79,7 +76,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
               <span>{asset.symbol}</span>
             </div>
             <div className="asset-card__price-line">
-              <strong>{formatCurrency(animatedPrice, priceDigits)}</strong>
+              <strong>{formatCurrency(asset.currentPrice, priceDigits)}</strong>
               <p className={`asset-change ${changeClass(asset.change24h)}`}>
                 <ChangeSymbol value={asset.change24h} /> {formatPercent(asset.change24h)}{" "}
                 <span>(24h)</span>
@@ -104,7 +101,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
               <Tooltip
                 text={confidenceNumberDescription(asset.confidence, asset.moodTrackRecord?.confidenceBreakdown)}
               >
-                <strong>{Math.round(animatedConfidence)}%</strong>
+                <strong>{Math.round(asset.confidence)}%</strong>
               </Tooltip>
             </div>
             <Tooltip
@@ -114,7 +111,7 @@ export default function AssetDetail({ asset, macroRows, onBack, onOpenNews }) {
               <div className="confidence-meter__track">
                 <div
                   className={`confidence-meter__fill${confidenceIsUnverified ? " confidence-meter__fill--unverified" : ""}`}
-                  style={{ width: `${Math.max(0, Math.min(100, animatedConfidence))}%` }}
+                  style={{ width: `${Math.max(0, Math.min(100, asset.confidence))}%` }}
                 />
               </div>
             </Tooltip>
