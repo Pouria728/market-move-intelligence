@@ -172,8 +172,10 @@ function Neighbours({ data }) {
       ) : null}
       <p className="pulse__note">
         Measured against the whole market (the 100 biggest Nasdaq companies), not chip stocks: Nvidia's rivals and
-        suppliers are chip stocks themselves, so that yardstick would hide exactly this effect. "Clearly moved" means
-        more than {data.thresholdPercent?.toFixed(1)}% beyond the market by the next trading day.
+        suppliers are chip stocks themselves, so that yardstick would hide exactly this effect.
+        {data.thresholdPercent
+          ? ` "Clearly moved" means more than ${data.thresholdPercent.toFixed(1)}% beyond the market by the next trading day.`
+          : ""}
       </p>
     </>
   );
@@ -248,8 +250,10 @@ function NvidiaToBitcoin({ data }) {
       ) : null}
       <p className="pulse__note">
         Bitcoin often moves with the whole stock market, so the part that just follows the market (the 100 biggest
-        Nasdaq companies) is taken out first. "Clearly moved" means Nvidia went more than{" "}
-        {day.barPercent?.toFixed(1)}% beyond the market by the next trading day. Overlapping days count once.
+        Nasdaq companies) is taken out first. {day.barPercent
+          ? `"Clearly moved" means Nvidia went more than ${day.barPercent.toFixed(1)}% beyond the market by the next trading day. `
+          : ""}
+        Overlapping days count once.
         {data.since ? ` Measured since ${shortDate(data.since)}.` : ""}
       </p>
     </>

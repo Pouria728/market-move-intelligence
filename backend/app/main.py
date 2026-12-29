@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from . import market_hours
+from .zoned_json import ZonedJSONResponse
 from . import alignment, claim_sources, leverage, method, watch_followup, config, crowd_mood, db, events, fundamentals, glossary, impact, just_happened, macro, money_flow, neighbours, news_types, sentiment_index, similar, spillover, stories, week_breakdown
 
 logging.basicConfig(level=logging.INFO)
@@ -34,7 +35,7 @@ async def _lifespan(_app):
     yield
 
 
-app = FastAPI(title="BTC-NVDA Dashboard API", version="0.1.0", lifespan=_lifespan)
+app = FastAPI(title="BTC-NVDA Dashboard API", version="0.1.0", lifespan=_lifespan, default_response_class=ZonedJSONResponse)
 
 app.add_middleware(
     CORSMiddleware,
