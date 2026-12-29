@@ -7,6 +7,8 @@ RUN npm ci
 COPY index.html ./
 COPY public public
 COPY src src
+# The forecast patterns the site shares with the backend
+COPY backend/app/forecast_patterns.json backend/app/
 ARG VITE_NOTICE=""
 ENV VITE_API_BASE_URL="" VITE_NOTICE=$VITE_NOTICE
 RUN npx vite build

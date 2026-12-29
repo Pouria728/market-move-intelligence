@@ -21,9 +21,10 @@ memory. Nothing else was changed.
    company. Saved to `Market_Signals`.
 4. **The overall read, every 2 hours per asset** (`Hourly Mood Gate`) - a second
    Gemini call reads the last 48 hours of headlines, the real price action, its
-   own previous summary and how its recent forecasts turned out
+   own previous summary and how its recent up/down calls turned out
    (`Read Mood Feedback`). It writes what is happening, why the price is moving,
-   risks and opportunities (new or ongoing), three scenarios, what to watch -
+   risks and opportunities (new or ongoing), which events would help or hurt
+   (never where the price is going - the instructions forbid it), what to watch -
    and what happened to the previous summary's watch items, naming the headline
    (the backend only shows it if that headline really exists). Saved to
    `Market_Mood`.

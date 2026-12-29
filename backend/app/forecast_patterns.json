@@ -1,0 +1,46 @@
+{
+  "words": {
+    "PRICE": "(?:prices?|stocks?|shares?|bitcoin|btc|nvidia|nvda|coins?|trading|markets?)",
+    "FUTURE": "(?:will|won't|likely|set to|expected to|poised to|bound to|should|going to|about to)",
+    "MOVE": "(?:open(?! market)|drop|fall|rise|climb|slide|slip|sink|jump|rally|bounce|dip|decline|recover|rebound|surge|tumble|lower|higher|sideways|pullback)",
+    "LEVEL": "(?:prices?|the stock|shares|(?:price )?swings|volatility|(?:selling|buying|downward|upward) pressure|(?:the |this )?(?:rally|rebound|slide|bounce|drop))",
+    "PUSH": "(?:keep|trigger|spark|drive|lift|push|drag|send|pull|fuel|boost|put|add|cap|weigh on|support)",
+    "EFFECT": "(?:prices?\\b(?! tag)|the stock|shares\\b(?! of)|crypto\\b(?!-)|bitcoin\\b(?!'s| to\\b| miner)|(?:selling|buying|downward|upward) pressure|(?:relief |quick |sharp |fast )?(?:bounce|rebound|rally|pullback|sell-?off)|price swings)"
+  },
+  "patterns": [
+    "\\b{PRICE}\\b[^.,;]{0,40}\\b{FUTURE}\\b[^.,;]{0,40}\\b{MOVE}\\b",
+    "\\b{FUTURE}\\b[^.,;]{0,40}\\b{PRICE}\\b[^.,;]{0,20}\\b{MOVE}\\b",
+    "\\bopens\\b[^.,;]{0,25}\\b(?:lower|higher|pullback|flat)\\b",
+    "\\bexpect(?:ing)?\\b[^.,;]{0,30}\\b{PRICE}\\b[^.,;]{0,15}\\bto\\b[^.,;]{0,20}\\b{MOVE}\\b",
+    "\\b{LEVEL} {FUTURE}\\b[^.,;]{0,15}\\b(?:stay|remain|keep|continue|hold|grind|drift|trade|be)\\b",
+    "\\b{FUTURE}\\b(?! (?:almost )?always\\b)(?: \\w+){0,4} {PUSH}(?:ing)?\\b(?: [\\w'-]+){0,4} {EFFECT}"
+  ],
+  "examples": {
+    "caught": [
+      "Nvidia will probably open lower on Monday.",
+      "The stock opens lower on Monday.",
+      "Trading opens with a mild pullback as traders lock in recent gains.",
+      "Bitcoin is set to climb this week.",
+      "The stock will likely slide.",
+      "If lawmakers pause the bill, momentum will likely push prices higher.",
+      "Many expect the price to fall.",
+      "If traditional finance investors keep pulling money out, prices will stay under heavy pressure.",
+      "Bargain hunters will likely step in soon to trigger a relief bounce.",
+      "Broad stock markets are enjoying a rally that should keep lifting crypto alongside tech shares.",
+      "Broad tech worries will likely keep selling pressure high in the days ahead."
+    ],
+    "leftAlone": [
+      "The stock opened lower on Monday.",
+      "Bitcoin fell 3% after the Fed decision.",
+      "The market is closed and reopens on Monday at 9:30.",
+      "Export limits will rise, a Treasury nominee signaled.",
+      "Corporate treasuries buying coins will slowly shrink the supply on open markets.",
+      "A steep price discount opens up if the delay rumors prove false.",
+      "A new ban could hurt sales in China.",
+      "Texas approved new power grid fees that will drive up electricity costs for Bitcoin miners.",
+      "Nvidia will keep selling its older chips in China.",
+      "The company will put its new chip in Microsoft's data centers.",
+      "Panic in stock markets will almost always drag crypto down with it."
+    ]
+  }
+}

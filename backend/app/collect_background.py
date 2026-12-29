@@ -9,7 +9,9 @@ Windows scheduled task NVDA_BTC_VolumeCollector:
     while the dashboard is closed, and
   - the calendar of scheduled events (Fed decisions, inflation / jobs /
     spending reports, Nvidia earnings), refreshed every 12 hours
-    (collect_events.py).
+    (collect_events.py), and
+  - a count of the price-forecast sentences the AI still writes, although its
+    instructions forbid them (forecast_check.py).
 
 Run from the backend folder:  python -m app.collect_background
 Everything is logged to collect_volume.log; one part failing doesn't stop
@@ -19,7 +21,7 @@ the others.
 import logging
 import sys
 
-from . import collect_events, collect_market_extended, collect_volume, crowd_mood
+from . import collect_events, collect_market_extended, collect_volume, crowd_mood, forecast_check
 
 
 def main() -> int:
@@ -49,6 +51,14 @@ def main() -> int:
         failures = 1
         logging.exception("Events: calendar refresh failed")
         print(f"Events: FAILED - see {collect_volume.LOG_FILE}")
+    try:
+        forecast_check.record()
+        logging.info("Forecast sentences: counted")
+        print("Forecast sentences: counted")
+    except Exception:
+        failures = 1
+        logging.exception("Forecast sentences: counting failed")
+        print(f"Forecast sentences: FAILED - see {collect_volume.LOG_FILE}")
     return 1 if failures else 0
 
 

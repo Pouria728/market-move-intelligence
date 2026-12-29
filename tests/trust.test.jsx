@@ -11,6 +11,7 @@ import { getAssetDetail, getNewsHistory, getOverviewAssets } from "../src/api/da
 import AssetCard from "../src/components/AssetCard";
 import AssetDetail from "../src/components/AssetDetail";
 import NewsImpactHistory from "../src/components/NewsImpactHistory";
+import { examples } from "../backend/app/forecast_patterns.json";
 import { isPriceForecast, withoutForecasts } from "../src/utils/noForecast";
 
 const MONDAY = "Nvidia opens lower on Monday as traders lock in gains.";
@@ -133,22 +134,7 @@ describe("3. no page says where the price is going", () => {
     expect(shown).toContain("A new ban is announced");
   });
 
-  it.each([
-    "Nvidia will probably open lower on Monday.",
-    "The stock opens lower on Monday.",
-    "Trading opens with a mild pullback as traders lock in recent gains.",
-    "Bitcoin is set to climb this week.",
-    "The stock will likely slide.",
-    "If lawmakers pause the bill, momentum will likely push prices higher."
-  ])("caught: %s", (sentence) => expect(isPriceForecast(sentence)).toBe(true));
+  it.each(examples.caught)("caught: %s", (sentence) => expect(isPriceForecast(sentence)).toBe(true));
 
-  it.each([
-    "The stock opened lower on Monday.",
-    "Bitcoin fell 3% after the Fed decision.",
-    "The market is closed and reopens on Monday at 9:30.",
-    "Export limits will rise, a Treasury nominee signaled.",
-    "Corporate treasuries buying coins will slowly shrink the supply on open markets.",
-    "A steep price discount opens up if the delay rumors prove false.",
-    "A new ban could hurt sales in China."
-  ])("left alone: %s", (sentence) => expect(withoutForecasts(sentence)).toBe(sentence));
+  it.each(examples.leftAlone)("left alone: %s", (sentence) => expect(withoutForecasts(sentence)).toBe(sentence));
 });
