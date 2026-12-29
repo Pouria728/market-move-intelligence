@@ -12,7 +12,7 @@ import {
   sentimentTone
 } from "../utils/impactFormat";
 import ConfidenceCalibration from "./ConfidenceCalibration";
-import ImpactStep from "./ImpactStep";
+import ImpactSteps from "./ImpactStep";
 import CheckItYourself from "./CheckItYourself";
 import Tooltip from "./Tooltip";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
@@ -32,7 +32,7 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
   // Stock news that broke while the market was closed is measured from the
   // next open, same distinction the full history list below makes.
   const measuredAtOpen = item.measuredFrom !== item.time;
-  const stillWaitingOnOpen = measuredAtOpen && item.price1hAfter === null;
+  const stillWaitingOnOpen = measuredAtOpen && item.pending1h;
   const takeaway = headlineTakeaway(item, assetName);
   // Benchmark-adjusted change - the same number the Outcome pill is actually
   // judged on, so it's shown here too instead of leaving only the raw move
@@ -119,41 +119,16 @@ function HighlightItem({ item, rank, priceDigits, assetName, confidenceBreakdown
         <p className="impact-card__market-note">{measurementNote(item)}</p>
       ) : null}
 
-      <div className="impact-steps weekly-highlights__steps">
-        <ImpactStep
-          label={measuredAtOpen ? "At next open" : "At signal"}
-          price={item.priceAtSignal}
-          digits={priceDigits}
-          showDelta={false}
-        />
-        <span className="impact-steps__arrow" aria-hidden="true">
-          →
-        </span>
-        <ImpactStep
-          label="+1h"
-          price={item.price1hAfter}
-          deltaPercent={item.rawChange1hPercent}
-          digits={priceDigits}
-          pending={item.price1hAfter === null}
-        />
-        <span className="impact-steps__arrow" aria-hidden="true">
-          →
-        </span>
-        <ImpactStep
-          label="+1 day"
-          price={item.price24hAfter}
-          deltaPercent={item.rawChange24hPercent}
-          digits={priceDigits}
-          pending={item.price24hAfter === null}
-        />
-      </div>
+      <ImpactSteps item={item} measuredAtOpen={measuredAtOpen} digits={priceDigits} className="weekly-highlights__steps" />
 
       <div className="impact-card__toggles">
+        {item.headlineLeftOut ? null : (
         <button type="button" className="impact-card__toggle" onClick={() => setIsExpanded((value) => !value)}>
           {isExpanded ? "Hide analyst take" : "Show analyst take"}
           <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
         </button>
-        {item.price1hAfter !== null ? (
+        )}
+        {!item.pending1h ? (
           <button
             type="button"
             className="impact-card__toggle"

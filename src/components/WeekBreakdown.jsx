@@ -21,7 +21,7 @@ function moved(value) {
   return `${value > 0 ? "rose" : "fell"} ${Math.abs(value).toFixed(1)}%`;
 }
 
-function verdict(d) {
+export function verdict(d) {
   const own = d.ownName;
   const group = GROUP_SHORT[d.symbol];
   switch (d.mainDriver) {

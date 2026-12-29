@@ -78,14 +78,31 @@ legal advice.
 
 | Source | Used for | Public display | What it needs |
 |---|---|---|---|
-| CoinGecko (free plan) | Bitcoin price | Yes, with credit | "Powered by CoinGecko" next to the price (done). Terms discourage long-term storage of their data; commercial use needs a paid plan |
+| CoinGecko (free plan) | Bitcoin price | **Not clearly** (re-read 2026-12-29) | "Powered by CoinGecko" next to the price (done). Terms discourage storing the data and restrict redistributing it, so a public file with their prices is not clearly allowed; ask, or use a paid plan |
 | Alternative.me | Crypto Fear & Greed | Yes, also commercial | Credit right next to the reading (done) |
-| Binance | Volume, borrowed bets, historical Ether | Public data; historical files CC BY-NC-SA 4.0 | Credit (done); non-commercial for the historical files; don't use the Binance name in our branding |
+| Binance | Volume, borrowed bets, historical Ether | Historical files yes (CC BY-NC-SA 4.0); live figures **not clearly** | Credit (done); non-commercial for the historical files; don't use the Binance name in our branding |
 | SEC EDGAR, Federal Reserve, BEA | Results, outlook, filings, calendar | Yes - public records | Fair-access rules (declared contact, low request rate); no implied endorsement (stated) |
 | **Yahoo Finance** (via yfinance) | NVIDIA price, extended hours, volume, market comparisons (S&P 500, Nasdaq, QQQ, SOX, ETH, VIX, rates) | **No** - personal use only; Yahoo's API terms bar deriving income without written permission | A licensed price source before release. No free stock-price API found that clearly allows public display |
 | **Google News search feeds** | 89% of NVIDIA headlines, 35% of Bitcoin headlines (last 30 days) | **No** - terms allow personal, non-commercial use only | Move to publishers' own feeds (and/or a licensed news API) before release; NVIDIA coverage depends on it most |
+| **Publishers' own feeds** (CoinDesk, Cointelegraph, The Block, Decrypt, Seeking Alpha, NVIDIA Newsroom) | Headlines | **No clear permission** (read 2026-12-29) - CoinDesk needs written consent; the others restrict republishing or don't say; Decrypt's terms could not be read | Name + link only, or written permission / a licensed news API |
 | **Stocktwits** | "What people are posting" | **No** - terms bar automated collection without an approved developer agreement | Ask Stocktwits for access, or drop the card before release |
 | **Google Gemini (free tier)** | AI summaries and headline ratings | **Not for EU/UK/Swiss visitors** - Gemini API terms require Paid Services for apps offered to users there | Switch the AI calls to a paid (billing-enabled) Gemini project before release; site must not target under-18s (stated) |
+
+### The public demo
+
+[The demo](https://pouria728.github.io/market-move-intelligence/) publishes only what this table allows. In place of
+the rest it shows our own computed numbers and a link to the source:
+
+| Blocked | Shown instead |
+|---|---|
+| Headline texts | Publisher's name + link |
+| Price levels, volumes, index values (Yahoo Finance, CoinGecko, Binance) | Percentage moves computed here |
+| Stocktwits readings, live Binance figures | Nothing |
+| AI-written summaries (Gemini free tier) | Only the one-word call the track record grades |
+
+The allow list is in [`export_demo.py`](../backend/tools/export_demo.py). Two
+things are our own judgement: percentages computed from those prices, and the
+AI's one-word calls, are treated as our own results.
 
 Before release the site also needs: a named operator and contact for
 privacy questions (GDPR), and the hosting server's log-retention period

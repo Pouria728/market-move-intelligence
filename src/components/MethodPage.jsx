@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getMethod } from "../api/dashboardApi";
+import { IS_DEMO } from "../demo/demoData";
 import { oneIn } from "../utils/impactFormat";
 import { useRefreshKey } from "../hooks/useRefresh";
 
@@ -75,8 +76,9 @@ export default function MethodPage({ onOpenNews }) {
         </div>
         <p>
           The site doesn't only say why a price moved - it goes back afterwards and checks whether the news really
-          moved it. This page explains exactly how, in plain words. The numbers on it are live: they are the same
-          ones the site is using right now.
+          moved it. This page explains exactly how, in plain words. {IS_DEMO
+            ? "The numbers on it are the ones behind this snapshot."
+            : "The numbers on it are live: they are the same ones the site is using right now."}
         </p>
       </div>
 
@@ -260,7 +262,7 @@ export default function MethodPage({ onOpenNews }) {
 
         <Step number={8} title="Check it yourself">
           <p>
-            Every judged headline on the News history page has a <b>Check it yourself</b> button. It shows the prices,
+            Every judged headline on the News history page has a <b>Check it yourself</b> button. It shows {IS_DEMO ? "the price moves" : "the prices"},
             the peers' move, the size it had to pass and the call - everything needed to redo the verdict by hand.
           </p>
           <p>

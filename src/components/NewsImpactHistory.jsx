@@ -17,7 +17,7 @@ import TrackRecordSummary from "./TrackRecordSummary";
 import NewsTypes from "./NewsTypes";
 import WeeklyHighlights from "./WeeklyHighlights";
 import CheckItYourself from "./CheckItYourself";
-import ImpactStep, { formatCurrency } from "./ImpactStep";
+import ImpactSteps, { formatCurrency } from "./ImpactStep";
 import useRevealOnScroll from "../hooks/useRevealOnScroll";
 import { handleSpotlightMove } from "../utils/spotlight";
 import ConfidenceCalibration from "./ConfidenceCalibration";
@@ -172,7 +172,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
   const measuredAtOpen = item.measuredFrom !== item.time;
   // While that headline is still waiting on its own clock to start, "3h ago"
   // up top and "Pending" below look contradictory unless this is spelled out.
-  const stillWaitingOnOpen = measuredAtOpen && item.price1hAfter === null;
+  const stillWaitingOnOpen = measuredAtOpen && item.pending1h;
   const [revealRef, isVisible] = useRevealOnScroll();
   // Cards closer to the top of a freshly-revealed batch arrive a beat before
   // the ones below - a cascade instead of everything popping in together.
@@ -248,44 +248,16 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
         <p className="impact-card__market-note">{measurementNote(item)}</p>
       ) : null}
 
-      <div className="impact-steps">
-        <ImpactStep
-          label={measuredAtOpen ? "At next open" : "At signal"}
-          price={item.priceAtSignal}
-          digits={priceDigits}
-          showDelta={false}
-        />
-        <span className="impact-steps__arrow" aria-hidden="true">
-          →
-        </span>
-        <ImpactStep
-          label="+1h"
-          price={item.price1hAfter}
-          // The raw move, so this matches the actual price shown right next
-          // to it. The sector-adjusted number (used for the Outcome pill)
-          // lives in the headline badge above, clearly tagged "vs SOX".
-          deltaPercent={item.rawChange1hPercent}
-          digits={priceDigits}
-          pending={item.price1hAfter === null}
-        />
-        <span className="impact-steps__arrow" aria-hidden="true">
-          →
-        </span>
-        <ImpactStep
-          label="+1 day"
-          price={item.price24hAfter}
-          deltaPercent={item.rawChange24hPercent}
-          digits={priceDigits}
-          pending={item.price24hAfter === null}
-        />
-      </div>
+      <ImpactSteps item={item} measuredAtOpen={measuredAtOpen} digits={priceDigits} />
 
       <div className="impact-card__toggles">
+        {item.headlineLeftOut ? null : (
         <button type="button" className="impact-card__toggle" onClick={onToggle}>
           {isExpanded ? "Hide analyst take" : "Show analyst take"}
           <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
         </button>
-        {item.price1hAfter !== null ? (
+        )}
+        {!item.pending1h ? (
           <button
             type="button"
             className="impact-card__toggle"
@@ -296,7 +268,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
             <span aria-hidden="true">{showCheck ? "▲" : "▼"}</span>
           </button>
         ) : null}
-        {symbol && item.signalId !== undefined ? (
+        {symbol && item.signalId !== undefined && !item.headlineLeftOut ? (
           <button
             type="button"
             className="impact-card__toggle"
@@ -353,7 +325,7 @@ function ImpactCard({ item, priceDigits, isExpanded, onToggle, staggerIndex = 0,
   );
 }
 
-export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, missing = [], priceDigits = 2, assetName, symbol }) {
+export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighlights, missing = [], priceDigits = 2, assetName, symbol, onRecord = null }) {
   const [expandedId, setExpandedId] = useState(null);
   const [outcomeFilter, setOutcomeFilter] = useState("All");
   const [sentimentFilter, setSentimentFilter] = useState("All");
@@ -415,8 +387,10 @@ export default function NewsImpactHistory({ impactList, trackRecord, weeklyHighl
       <div className="impact-filters" ref={filtersRef}>
         <p className="impact-filters__scope">
           {filteredList.length === impactList.length
-            ? `Newest first · all ${impactList.length} headlines on record`
-            : `Newest first · ${filteredList.length} of ${impactList.length} headlines match`}
+            ? onRecord > impactList.length
+              ? `Newest first · ${impactList.length} of ${onRecord} headlines: the newest ones, plus every one that clearly moved the price`
+              : `Newest first · all ${impactList.length} headlines on record`
+            : `Newest first · ${filteredList.length} of ${impactList.length} headlines ${onRecord ? "shown here " : ""}match`}
         </p>
         <div className="impact-filters__row">
           {OUTCOME_FILTERS.map((option) => (

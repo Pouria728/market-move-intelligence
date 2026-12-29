@@ -126,6 +126,7 @@ export default function NewsHistoryPage({ assets, assetId, onAssetChange }) {
             priceDigits={priceDigits}
             assetName={asset.name}
             symbol={asset.symbol}
+            onRecord={history.onRecord}
           />
         )}
       </section>

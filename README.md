@@ -1,3 +1,5 @@
+**[▶ Open the live demo](https://pouria728.github.io/market-move-intelligence/)** - runs in your browser, nothing to install. Real measured results from a dated snapshot.
+
 # Market Move Intelligence
 
 [![CI](https://github.com/Pouria728/market-move-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Pouria728/market-move-intelligence/actions/workflows/ci.yml)
@@ -62,7 +64,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**181 backend tests:**
+**187 backend tests:**
 
 | What is tested | Examples |
 |---|---|
@@ -84,6 +86,7 @@ python -m pytest
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 | **One trading calendar** ([`test_workflow_calendar.py`](backend/tests/test_workflow_calendar.py)) | The holidays and early closes the n8n prompt uses to tell the AI "the market is closed" match the site's own calendar |
+| **What the public demo may contain** ([`test_demo_export.py`](backend/tests/test_demo_export.py)) | Headline text, price levels, AI prose and Stocktwits readings never reach the published files, even if the API gains a new field · every graded headline is in the demo, however old |
 | **This count** ([`test_readme_count.py`](backend/tests/test_readme_count.py)) | The number of tests stated on this page is the number that really runs |
 
 ### What the page promises its reader
@@ -175,7 +178,7 @@ The "How we measure" page explains the whole method in plain words, with live nu
 
 ## Running it locally
 
-There's no live demo (the backend depends on a locally-hosted SQL Server), so this is a clone-and-run project. The screenshots above are real, current output from a live local run.
+The [live demo](https://pouria728.github.io/market-move-intelligence/) needs none of this: it is a build of the same site that reads a snapshot file instead of the API. To refresh it, run `python -m tools.export_demo` in `backend/` with the backend running and push the result; GitHub Actions checks it in a real browser (`npm run test:demo`) and publishes it. Only what each source's terms allow is exported - see [the source table](docs/PRODUCT.md#data-sources-cleared-for-public-display).
 
 **Frontend**
 ```bash
@@ -198,14 +201,14 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (181 backend tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
+**Verification** — pytest (187 backend tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 181 backend tests check how news is judged, timed and graded (see [Tests](#tests)). The screens are tested for what they promise the reader; the SQL queries and the rest of the interface are still checked by hand with Playwright against a live local instance.
-- **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
+- **Tests cover the measurement logic, not the whole app.** The 187 backend tests check how news is judged, timed and graded (see [Tests](#tests)). The screens are tested for what they promise the reader; the SQL queries and the rest of the interface are still checked by hand with Playwright against a live local instance.
+- **The live demo is a snapshot, not a live feed.** The full site needs its database and collectors running, and some of its sources may not be shown publicly, so the demo shows this project's own computed results from one day, with links to the sources.
 - **Part of the data pipeline runs outside this repo.** The n8n workflow is included ([`n8n/`](n8n/README.md), credentials removed), but the scheduled price collectors run as separate scripts on the machine that hosts it.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.
 

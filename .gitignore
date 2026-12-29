@@ -38,3 +38,4 @@ playwright-detail-check.png
 .idea/
 .DS_Store
 Thumbs.db
+dist-demo/

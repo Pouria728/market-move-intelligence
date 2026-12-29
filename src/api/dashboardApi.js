@@ -1,3 +1,4 @@
+import { IS_DEMO, demoAnswer } from "../demo/demoData";
 import { withoutForecasts } from "../utils/noForecast";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5146";
@@ -52,6 +53,9 @@ const REQUEST_TIMEOUT_MS = 30000;
 const OPTIONAL_TIMEOUT_MS = 15000;
 
 async function fetchJson(path, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+  if (IS_DEMO) {
+    return demoAnswer(path);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response;
@@ -135,6 +139,11 @@ function formatRelativeTime(value) {
 
   if (!Number.isFinite(timestamp)) {
     return "Recent";
+  }
+
+  // A snapshot doesn't move on: "3h ago" would be wrong an hour later.
+  if (IS_DEMO) {
+    return formatEventDateTime(value);
   }
 
   const diffMinutes = Math.round((Date.now() - timestamp) / 60000);
@@ -438,7 +447,10 @@ function mapNewsImpact(rows) {
   return unwrapCollection(rows).map((row) => ({
     id: `impact-${row.Signal_ID}`,
     signalId: row.Signal_ID,
-    title: row.Article_Title || "Untitled article",
+    // The public demo leaves the headline's words out (they belong to the
+    // publisher) and links to it instead.
+    title: row.Article_Title || (row.Headline_Left_Out ? `Read this headline at ${row.Source_Name || "its publisher"}` : "Untitled article"),
+    headlineLeftOut: Boolean(row.Headline_Left_Out),
     sourceName: row.Source_Name || "Unknown source",
     sourceUrl: row.Source_URL || "",
     time: row.Event_Time,
@@ -456,6 +468,8 @@ function mapNewsImpact(rows) {
     shortTermView: withoutForecasts(row.Short_Term_View),
     longTermView: withoutForecasts(row.Long_Term_View),
     priceAtSignal: toNullableNumber(row.Price_At_Signal),
+    pending1h: toNullableNumber(row.Headline_Left_Out ? row.Raw_Change_1h_Percent : row.Price_1h_After) === null,
+    pending24h: toNullableNumber(row.Headline_Left_Out ? row.Raw_Change_24h_Percent : row.Price_24h_After) === null,
     price1hAfter: toNullableNumber(row.Price_1h_After),
     price24hAfter: toNullableNumber(row.Price_24h_After),
     change1hPercent: toNullableNumber(row.Change_1h_Percent),
@@ -638,7 +652,9 @@ export async function getNewsHistory(symbol) {
 
   return {
     missing,
-    newsImpact: mapNewsImpact(newsImpactRows),
+    // Only the public demo leaves some out; there it says how many exist.
+    onRecord: newsImpactRows?.onRecord ?? null,
+    newsImpact: mapNewsImpact(newsImpactRows?.rows ?? newsImpactRows),
     trackRecord: mapTrackRecord(trackRecordPayload),
     weeklyHighlights: mapNewsImpact(weeklyHighlightRows)
   };
@@ -913,7 +929,9 @@ export async function getUpcomingEvents() {
           last: (raw.last || []).map((x) => ({ time: x.time, changePercent: toNullableNumber(x.changePercent) }))
         }
       : null;
-  return (payload?.events || []).map((e) => ({
+  // The snapshot keeps its calendar; events that have passed since drop out.
+  const events = (payload?.events || []).filter((e) => !IS_DEMO || Date.parse(e.time) > Date.now());
+  return events.map((e) => ({
     kind: e.kind,
     title: e.title,
     time: e.time,

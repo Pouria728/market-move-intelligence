@@ -59,6 +59,8 @@ export default function CheckItYourself({ item, assetName, priceDigits = 2 }) {
     );
   }
 
+  // The public demo shows moves, not price levels.
+  const noPrices = item.headlineLeftOut;
   const bench1 = benchmarkName(item.benchmarkUsed1h);
   const bench24 = benchmarkName(item.benchmarkUsed24h);
   const benchLabel = bench24 || bench1;
@@ -102,12 +104,12 @@ export default function CheckItYourself({ item, assetName, priceDigits = 2 }) {
         <tbody>
           <tr>
             <th scope="row">{assetName} price</th>
-            <td>{money(item.priceAtSignal, priceDigits)}</td>
+            <td>{noPrices ? <span className="check__empty">start</span> : money(item.priceAtSignal, priceDigits)}</td>
             <td>
-              {money(item.price1hAfter, priceDigits)} <Pct value={item.rawChange1hPercent} />
+              {noPrices ? null : money(item.price1hAfter, priceDigits)} <Pct value={item.rawChange1hPercent} />
             </td>
             <td>
-              {money(item.price24hAfter, priceDigits)} <Pct value={item.rawChange24hPercent} />
+              {noPrices ? null : money(item.price24hAfter, priceDigits)} <Pct value={item.rawChange24hPercent} />
             </td>
           </tr>
           <tr>
