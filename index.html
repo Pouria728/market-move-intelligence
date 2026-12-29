@@ -14,6 +14,7 @@
          font for this visit rather than redrawing the page when Inter lands. -->
     <link rel="preload" href="/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      html, body { margin: 0; background: #040916; }
       @font-face {
         font-family: "Inter";
         font-style: normal;
@@ -27,6 +28,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307111f'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%237c5cff' stroke-width='2'/%3E%3Cpath d='M7 18h4l3-8 5 12 4-9 2 5h3' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <title>Market Move Intelligence</title>
+    <!-- opening:start (left out of the demo build, see vite.config.mjs) -->
     <!--
       The boot screen lives here, inline, rather than in React: it has to be
       on screen the instant the HTML arrives - before the JS bundle has even
@@ -41,8 +43,6 @@
       Only opacity / transform are animated, so it stays smooth anywhere.
     -->
     <style>
-      html, body { margin: 0; background: #040916; }
-
       .boot {
         position: fixed;
         inset: 0;
@@ -367,8 +367,10 @@
         .boot__bar-fill { width: 60%; }
       }
     </style>
+    <!-- opening:end -->
   </head>
   <body>
+    <!-- opening:start -->
     <div class="boot" id="boot" role="status" aria-live="polite">
       <div class="boot__breath" aria-hidden="true">
         <span class="floor"></span>
@@ -442,6 +444,7 @@
         }, 1100);
       })();
     </script>
+    <!-- opening:end -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

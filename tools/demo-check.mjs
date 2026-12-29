@@ -53,7 +53,12 @@ for (const [device, viewport] of [["desktop", { width: 1366, height: 900 }], ["p
     await page.close();
     continue;
   }
-  await page.waitForSelector("#boot", { state: "detached" });
+  // The data is a file next to the page: results must be there almost at once,
+  // with no "connecting" screen in between.
+  const shownAfter = await page.evaluate(() => performance.now());
+  console.log(`${device}: results on screen after ${Math.round(shownAfter)} ms`);
+  if (shownAfter > 3000) fail(`results took ${Math.round(shownAfter)} ms`);
+  if (/connecting to/i.test(await page.content())) fail("the opening screen is still there");
   for (const [name, ...expected] of PAGES) {
     await page.locator(".main-nav button", { hasText: new RegExp(`^${name}$`) }).click();
     await page.waitForLoadState("networkidle");

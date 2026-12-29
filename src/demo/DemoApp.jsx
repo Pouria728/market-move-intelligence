@@ -13,7 +13,6 @@ import NewsHistoryPage from "../components/NewsHistoryPage";
 import SiteFooter from "../components/SiteFooter";
 import SourceCredit from "../components/SourceCredit";
 import WeekBreakdown, { verdict } from "../components/WeekBreakdown";
-import { dismissBootScreen } from "../utils/bootScreen";
 import { changeClass } from "../utils/changeDirection";
 import { formatPercent, headlineTakeaway } from "../utils/impactFormat";
 import { fearGreedText } from "../utils/pulseFormat";
@@ -157,8 +156,7 @@ export default function DemoApp() {
       .catch((error) => {
         console.error("Demo data error:", error);
         setFailed(true);
-      })
-      .finally(dismissBootScreen);
+      });
   }, []);
 
   function open(next) {
@@ -251,7 +249,7 @@ export default function DemoApp() {
         )}
       </main>
 
-      <SiteFooter onOpenAbout={() => open("about")} onOpenMethod={() => open("method")} />
+      {data || failed ? <SiteFooter onOpenAbout={() => open("about")} onOpenMethod={() => open("method")} /> : null}
     </div>
   );
 }

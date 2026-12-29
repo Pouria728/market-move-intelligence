@@ -4766,7 +4766,8 @@ body::before {
   font-weight: 400;
 }
 
-@media (max-width: 900px) {
+/* Below this the five columns no longer fit beside the text. */
+@media (max-width: 1260px) {
   .business {
     grid-template-columns: minmax(0, 1fr);
   }
