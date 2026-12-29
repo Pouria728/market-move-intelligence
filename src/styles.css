@@ -5594,3 +5594,13 @@ body::before {
   line-height: 1.55;
 }
 .part-unavailable-panel { display: grid; gap: 8px; }
+
+/* "This is a demo" / "this is sample data", above the page. */
+.site-notice {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.08);
+  line-height: 1.55;
+}

@@ -38,3 +38,14 @@ jobs:
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -v
+
+  compose:
+    name: One-command run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # From an empty machine to a working site, the way a visitor would.
+      - run: docker compose up --build --detach --wait --wait-timeout 240 web
+      - run: python backend/tools/check_running_site.py http://localhost:8088
+      - if: failure()
+        run: docker compose logs --tail 60

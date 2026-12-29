@@ -330,6 +330,10 @@ export default function App() {
         </div>
       </header>
 
+      {import.meta.env.VITE_NOTICE ? (
+        <p className="site-notice" role="note">{import.meta.env.VITE_NOTICE}</p>
+      ) : null}
+
       <main className="app-main">
         {aboutSection ? (
           <AboutSitePage section={aboutSection} onOpenMethod={handleOpenMethod} />

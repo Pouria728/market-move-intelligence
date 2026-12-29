@@ -204,7 +204,7 @@ export default function DemoApp() {
       </header>
 
       {data ? (
-        <p className="demo-notice" role="note">
+        <p className="site-notice demo-notice" role="note">
           <strong>Demo - a snapshot from {taken}, not live.</strong> Every number here was really measured. Headline
           texts, price levels and the AI&apos;s written summaries are left out because their sources don&apos;t clearly allow
           showing them publicly.{" "}

@@ -21,6 +21,11 @@ def _build_connection_string() -> str:
     else:
         parts.append(f"Trusted_Connection={config.DB_TRUSTED_CONNECTION}")
 
+    # Newer drivers (18) insist on a trusted certificate; the containers' own
+    # SQL Server has a self-signed one.
+    if config.DB_TRUST_SERVER_CERTIFICATE:
+        parts.append("TrustServerCertificate=yes")
+
     return ";".join(parts) + ";"
 
 

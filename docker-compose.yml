@@ -1,0 +1,68 @@
+# The whole project with one command, no accounts or keys needed:
+#
+#   docker compose up --build
+#
+# then open http://localhost:8088. The first start downloads SQL Server
+# (about 2 GB) and fills it with made-up sample data; it needs ~2 GB of memory.
+# Stop with Ctrl+C; "docker compose down -v" also removes the sample database.
+#
+# Starting it accepts Microsoft's licence for SQL Server Developer Edition
+# (free, not for production): https://aka.ms/mssqllicense
+
+name: market-move-intelligence
+
+x-database: &database
+  DB_SERVER: db
+  DB_NAME: BTC-NVDA-Dashoard
+  DB_DRIVER: ODBC Driver 18 for SQL Server
+  DB_USER: sa
+  # Only for this local sample database, which is not reachable from outside.
+  DB_PASSWORD: ${DB_PASSWORD:-Sample-only-2026}
+  DB_TRUST_SERVER_CERTIFICATE: "yes"
+  TZ: ${TZ:-UTC}
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:-Sample-only-2026}
+      MSSQL_MEMORY_LIMIT_MB: "1536"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - db:/var/opt/mssql
+
+  # Runs once: creates the tables and the sample data, then exits.
+  setup:
+    build: backend
+    command: python -m tools.init_db --sample
+    environment: *database
+    depends_on:
+      - db
+
+  api:
+    build: backend
+    environment: *database
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5146/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_NOTICE: "Sample data - the prices, headlines and texts from the database are made up."
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db:

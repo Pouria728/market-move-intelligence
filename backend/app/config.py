@@ -15,6 +15,8 @@ DB_TRUSTED_CONNECTION = os.getenv("DB_TRUSTED_CONNECTION", "yes")
 DB_USER = os.getenv("DB_USER") or None
 DB_PASSWORD = os.getenv("DB_PASSWORD") or None
 
+DB_TRUST_SERVER_CERTIFICATE = os.getenv("DB_TRUST_SERVER_CERTIFICATE", "no").lower() == "yes"
+
 # Comma-separated list, or "*" for any origin (fine for local dev).
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
 
