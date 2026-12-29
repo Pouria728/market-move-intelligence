@@ -116,40 +116,28 @@ Every endpoint passes. Planting a silent failure on purpose makes it fail. Separ
 ## Architecture
 
 ```mermaid
-flowchart LR
-    subgraph collect["Collect"]
-        RSS["9 news feeds"]
-        PX["Prices and market data<br/>every 10 minutes"]
-        SEC["SEC, Fed and BEA<br/>results and calendar"]
+flowchart TB
+    RSS["9 news feeds"] --> CLEAN
+    subgraph ai["Read: n8n, every 3 minutes"]
+        CLEAN["Clean up, drop repeats"] --> G1["Gemini: one call per headline"]
+        G2["Gemini: overall read, every 2 hours"]
     end
-    subgraph ai["Read (n8n, every 3 minutes)"]
-        CLEAN["Clean up,<br/>drop repeats"]
-        G1["Gemini: one call<br/>per headline"]
-        G2["Gemini: overall read,<br/>every 2 hours"]
-    end
-    DB[("SQL Server")]
-    subgraph measure["Measure (Python, FastAPI)"]
-        M1["Price before, 1 hour after,<br/>next trading day"]
-        M2["Minus what<br/>similar assets did"]
-        M3["Bigger than an<br/>ordinary move?"]
-        M4["Grade the AI,<br/>compare with a simple guess"]
-        M1 --> M2 --> M3 --> M4
-    end
-    SITE["Full site (React)"]
-    SNAP["Snapshot of allowed<br/>results (JSON)"]
-    DEMO["Public demo<br/>(GitHub Pages)"]
-
-    RSS --> CLEAN --> G1 --> DB
-    DB --> G2 --> DB
-    PX --> DB
+    G1 --> DB[("SQL Server")]
+    DB <--> G2
+    PX["Prices, every 10 minutes"] --> DB
     DB --> M1
-    SEC --> SITE
-    M4 --> SITE
+    subgraph measure["Measure: Python, FastAPI"]
+        M1["Price before, 1 hour after, next trading day"] --> M2["Minus what similar assets did"]
+        M2 --> M3["Bigger than an ordinary move?"]
+        M3 --> M4["Grade the AI, compare with a simple guess"]
+    end
     M4 -.->|"how past calls turned out"| G2
-    M4 --> SNAP --> DEMO
+    M4 --> SITE["Full site: React"]
+    SEC["SEC, Fed, BEA: results and calendar"] --> SITE
+    M4 --> SNAP["Snapshot of allowed results"] --> DEMO["Public demo: GitHub Pages"]
 ```
 
-1. An **n8n workflow** ([`n8n/workflow.json`](n8n/workflow.json), with personal details removed - see [its README](n8n/README.md)) pulls fresh headlines from a dozen+ RSS feeds, dedupes them, and sends each one to **Gemini** for classification (sentiment, importance, category) and - periodically - a synthesized "state of the asset right now" read across the last 48 hours of signals.
+1. An **n8n workflow** ([`n8n/workflow.json`](n8n/workflow.json), with personal details removed - see [its README](n8n/README.md)) pulls fresh headlines from 9 RSS feeds, dedupes them, and sends each one to **Gemini** for classification (sentiment, importance, category) and - periodically - a synthesized "state of the asset right now" read across the last 48 hours of signals.
 2. Real price ticks (collected independently every 10 minutes) and macro indicators (S&P 500, Nasdaq, VIX, Treasury yields) land in **SQL Server** alongside the AI's output.
 3. A **FastAPI backend** (`backend/`) measures each headline's actual price reaction against the real price history, computes benchmark-adjusted moves, and aggregates everything into a track record.
 4. This **React frontend** renders all of it as one coherent, honest read per asset - never a raw number without a sentence explaining what it means.
