@@ -49,11 +49,23 @@ export default function TrackRecordSummary({ trackRecord }) {
             Every time the AI calls a headline Bullish or Bearish, we check what the price actually
             did next. This is how often that call has turned out to be right so far.
           </p>
-          <h4>
-            {directionalAccuracyPercent !== null
-              ? `${formatPercent(directionalAccuracyPercent)} directional accuracy`
-              : "Not enough decisive calls yet"}
-          </h4>
+          {versusGuess ? (
+            <>
+              {/* The comparison is the result. A bare "79% right" sounds good
+                  even when a one-word guess gets nearly as far. */}
+              <h4 className="track-record__versus">
+                <span><strong>{baseline.aiRight}</strong> right by the AI</span>
+                <span><strong>{baseline.guessRight}</strong> by a simple guess</span>
+                <span className="track-record__out-of">out of {baseline.decisive} clear moves</span>
+              </h4>
+              <p className="track-record__verdict"><Explain text={versusGuess} /></p>
+              {baselineDetail(baseline) ? (
+                <small className="track-record__baseline-detail">{baselineDetail(baseline)}</small>
+              ) : null}
+            </>
+          ) : (
+            <h4>Not enough decisive calls yet</h4>
+          )}
           {decisiveMoves > 0 ? (
             <p className="track-record__subline">
               We checked {totalSignals} headlines. Many came out together and shared one price move, so
@@ -69,16 +81,6 @@ export default function TrackRecordSummary({ trackRecord }) {
           {noPriceData > 0 ? ` · ${noPriceData} without price data` : ""}
         </span>
       </div>
-
-      {versusGuess ? (
-        <p className="track-record__baseline">
-          <span className="track-record__baseline-label">Against a simple guess</span>
-          <Explain text={versusGuess} />
-          {baselineDetail(baseline) ? (
-            <small className="track-record__baseline-detail">{baselineDetail(baseline)}</small>
-          ) : null}
-        </p>
-      ) : null}
 
       <div
         className="track-record__bar"
@@ -113,9 +115,11 @@ export default function TrackRecordSummary({ trackRecord }) {
 
       <p className="track-record__note">
         Headlines measured over the same price move count once, as the AI's prevailing call on that
-        move — otherwise one busy day would outweigh every other. Directional accuracy counts only
-        moves big enough to judge.
-        {signalDirectionalAccuracyPercent !== null
+        move — otherwise one busy day would outweigh every other.
+        {directionalAccuracyPercent !== null
+          ? ` On its own, the AI's share of right calls is ${formatPercent(directionalAccuracyPercent)}.`
+          : ""}
+        {directionalAccuracyPercent !== null && signalDirectionalAccuracyPercent !== null
           ? ` Counting every headline separately would give ${formatPercent(signalDirectionalAccuracyPercent)}.`
           : ""}
       </p>
