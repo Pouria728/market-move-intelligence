@@ -17,7 +17,8 @@
     "test:failures": "node tools/failure-test.mjs",
     "test": "vitest run",
     "build:demo": "vite build --mode demo --base=/market-move-intelligence/ --outDir dist-demo",
-    "test:demo": "node tools/demo-check.mjs"
+    "test:demo": "node tools/demo-check.mjs",
+    "media": "node tools/readme-media.mjs"
   },
   "dependencies": {
     "react": "18.2.0",
