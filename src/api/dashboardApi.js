@@ -1,4 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5146";
+import { withoutForecasts } from "../utils/noForecast";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5146";
 
 const assetVisuals = {
   // Real brand colors (Bitcoin orange, NVIDIA green) rather than
@@ -257,7 +259,17 @@ function buildDefaultVisuals(symbol, name) {
   };
 }
 
-function buildBaseAsset(payload, symbolOverride) {
+// AI-written fields: price forecasts are taken out before anything else reads them.
+const AI_TEXT_FIELDS = [
+  "What_Is_Happening_Now", "Why_Is_It_Moving", "Short_Term_View", "Long_Term_View",
+  "Biggest_Risk", "Biggest_Opportunity", "AI_Insight"
+];
+
+function buildBaseAsset(rawPayload, symbolOverride) {
+  const payload = { ...rawPayload };
+  AI_TEXT_FIELDS.forEach((field) => {
+    payload[field] = withoutForecasts(payload[field]);
+  });
   const symbol = String(symbolOverride || payload.Asset_Symbol || "").toUpperCase();
   const visuals = assetVisuals[symbol] || buildDefaultVisuals(symbol, payload.Asset_Name);
   const whyMovingPoints = splitTextToPoints(payload.Why_Is_It_Moving);
@@ -323,11 +335,6 @@ function buildBaseAsset(payload, symbolOverride) {
       opportunities.length > 0
         ? opportunities
         : splitTextToPoints(payload.Short_Term_View).slice(0, 3),
-    outlook: {
-      base: payload.Short_Term_View || payload.What_Is_Happening_Now || "Base case is not available.",
-      bull: payload.Biggest_Opportunity || payload.AI_Insight || "Bull case is not available.",
-      bear: payload.Biggest_Risk || payload.Long_Term_View || "Bear case is not available."
-    },
     watchNext:
       watchNext.length > 0
         ? watchNext
@@ -353,7 +360,7 @@ function mapTaggedPoints(items) {
   }
   return items
     .map((item) => ({
-      text: cleanText(item?.text),
+      text: withoutForecasts(item?.text),
       status: cleanText(item?.status).toLowerCase() === "new" ? "new" : "ongoing"
     }))
     .filter((item) => item.text);
@@ -369,10 +376,9 @@ function mapStructuredMood(payload) {
     return null;
   }
 
-  const scenario = (key) => ({
-    text: cleanText(scenarios[key]?.text),
-    trigger: cleanText(scenarios[key]?.trigger)
-  });
+  // Each scenario also says where the AI thinks the price would go. That part
+  // is left behind here, so no page can show it by accident.
+  const scenario = (key) => ({ trigger: withoutForecasts(scenarios[key]?.trigger) });
 
   const watchItems = (Array.isArray(payload.Mood_Watch_Items) ? payload.Mood_Watch_Items : [])
     .map((item) => {
@@ -389,11 +395,11 @@ function mapStructuredMood(payload) {
   return {
     risks: mapTaggedPoints(payload.Mood_Risks),
     opportunities: mapTaggedPoints(payload.Mood_Opportunities),
-    scenarios: { base: scenario("base"), better: scenario("better"), worse: scenario("worse") },
+    scenarios: { better: scenario("better"), worse: scenario("worse") },
     watchItems,
-    whatChanged: cleanText(payload.Mood_What_Changed),
-    caseForUp: cleanText(payload.Mood_Case_For_Up),
-    caseForDown: cleanText(payload.Mood_Case_For_Down)
+    whatChanged: withoutForecasts(payload.Mood_What_Changed),
+    caseForUp: withoutForecasts(payload.Mood_Case_For_Up),
+    caseForDown: withoutForecasts(payload.Mood_Case_For_Down)
   };
 }
 
@@ -445,10 +451,10 @@ function mapNewsImpact(rows) {
     importance: row.Importance || "Medium",
     confidence: toConfidencePercent(row.Confidence),
     summary: row.Summary || "",
-    analystSummary: row.Analyst_Summary || "",
-    marketNarrative: row.Market_Narrative || "",
-    shortTermView: row.Short_Term_View || "",
-    longTermView: row.Long_Term_View || "",
+    analystSummary: withoutForecasts(row.Analyst_Summary),
+    marketNarrative: withoutForecasts(row.Market_Narrative),
+    shortTermView: withoutForecasts(row.Short_Term_View),
+    longTermView: withoutForecasts(row.Long_Term_View),
     priceAtSignal: toNullableNumber(row.Price_At_Signal),
     price1hAfter: toNullableNumber(row.Price_1h_After),
     price24hAfter: toNullableNumber(row.Price_24h_After),

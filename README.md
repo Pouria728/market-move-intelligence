@@ -62,7 +62,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**180 tests, in eighteen groups:**
+**181 backend tests:**
 
 | What is tested | Examples |
 |---|---|
@@ -84,8 +84,17 @@ python -m pytest
 | **Biggest movers** ([`test_distinct_moves.py`](backend/tests/test_distinct_moves.py)) | One crash caught by several headlines' day windows is listed once, with the others counted on it · back-to-back windows are different moves · a move that could not be adjusted for the benchmark is not ranked · a thinly traded benchmark with no price right at the pre-market open still gets its next-day reading |
 | **Nvidia's own forecast** ([`test_guidance.py`](backend/tests/test_guidance.py)) | Both press-release wordings are read correctly, including the extra-week quarter · "74.9% and 75.0%, respectively" is GAAP vs non-GAAP, not a range · actual sales are placed above, within or below the forecast range · nothing is requested from the SEC without a contact email |
 | **One trading calendar** ([`test_workflow_calendar.py`](backend/tests/test_workflow_calendar.py)) | The holidays and early closes the n8n prompt uses to tell the AI "the market is closed" match the site's own calendar |
+| **This count** ([`test_readme_count.py`](backend/tests/test_readme_count.py)) | The number of tests stated on this page is the number that really runs |
 
-**Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail.
+### What the page promises its reader
+
+[`tests/trust.test.jsx`](tests/trust.test.jsx) (`npm test`) renders the real screens from a stand-in server and checks three promises:
+
+- **The first price on screen is the real one** - no counting up from zero through prices that never existed.
+- **A headline is never presented as the proven cause of a move** - the page says "after", counts the other headlines in the same stretch, and says it can't tell which one did it.
+- **No sentence says where the price is going** - the AI still writes one now and then ("opens lower on Monday"); [`noForecast.js`](src/utils/noForecast.js) takes it out before it is shown and leaves facts alone.
+
+**Do the tests actually catch mistakes?** Checked by breaking the code on purpose: ignoring holidays, moving the noise bar by a hair, shrinking the "same price move" window, or scoring mixed weekend news each made at least one test fail. So did painting a wrong first price, calling a headline the cause, and letting forecasts through.
 
 ### When a data source fails
 
@@ -189,13 +198,13 @@ The frontend expects the `vw_Dashboard_*` SQL views and `Market_Signals`/`Market
 
 **AI / data pipeline** — Google Gemini (LLM) · prompt engineering · n8n workflow automation · RSS ingestion · scheduled ETL into SQL Server
 
-**Verification** — pytest (180 unit tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
+**Verification** — pytest (181 backend tests on the measurement logic) · GitHub Actions (frontend build + backend compile + tests on every push) · Playwright failure test (every endpoint failing in turn, `npm run test:failures`) · Lighthouse and axe (WCAG 2.1 AA) checks
 
 ## Known limitations / what's next
 
 Being upfront about the current state, not just the highlights:
 
-- **Tests cover the measurement logic, not the whole app.** The 172 unit tests check how news is judged, timed and graded (see [Tests](#tests)). The SQL queries and the React screens are still checked by hand with Playwright against a live local instance.
+- **Tests cover the measurement logic, not the whole app.** The 181 backend tests check how news is judged, timed and graded (see [Tests](#tests)). The screens are tested for what they promise the reader; the SQL queries and the rest of the interface are still checked by hand with Playwright against a live local instance.
 - **No live deployment.** The backend depends on a locally-hosted SQL Server, so this is a clone-and-run project for now. The screenshots in this README are real output, not mockups.
 - **Part of the data pipeline runs outside this repo.** The n8n workflow is included ([`n8n/`](n8n/README.md), credentials removed), but the scheduled price collectors run as separate scripts on the machine that hosts it.
 - **Possible next steps:** a historical backtest view (what a call would have been worth over time, framed as measurement - not advice), a source-credibility breakdown (which outlets' headlines are actually move-predictive), and a confidence/mood trend over time instead of just the current snapshot.

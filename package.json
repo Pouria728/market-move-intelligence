@@ -14,7 +14,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:failures": "node tools/failure-test.mjs"
+    "test:failures": "node tools/failure-test.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "18.2.0",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.3",
     "playwright-core": "^1.61.1",
-    "vite": "^5.4.10"
+    "vite": "^5.4.10",
+    "vitest": "^2.1.9"
   }
 }
